@@ -589,8 +589,8 @@ const bizSnap = id => { const b = db.businesses.find(x => x.id === id) || defBiz
 let db = defaults();
 
 /* ---------- Supabase (login + online data) ---------- */
-const SB_URL = 'https://awcuiwfepbegcmxwvjln.supabase.co';
-const SB_KEY = 'sb_publishable_1eJ-iVz-L24u0JxCKolYKA_14IdYJyx'; // public key: safe to keep in this file
+const SB_URL = 'PASTE_YOUR_NEW_SUPABASE_PROJECT_URL_HERE'; // e.g. https://xxxxxxxx.supabase.co
+const SB_KEY = 'PASTE_YOUR_NEW_SUPABASE_ANON_PUBLIC_KEY_HERE'; // public key: safe to keep in this file
 const MAIL = '@iotbilling.app'; // User ID becomes user@iotbilling.app behind the scenes
 const sb = window.supabase ? window.supabase.createClient(SB_URL, SB_KEY) : null;
 const toEmail = n => String(n).trim().toLowerCase() + MAIL;
@@ -2332,7 +2332,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && cu
 /* ---------- update tempering data ---------- */
 /* Same packet, CRC32 and packet counting as the "TCP Continuous Client" page. */
 const TD_TPL = "$DP,TNOWTN,2.0.8,NR,01,L,{IMEI},0000,1,{DATE},{TIME},{LAT},{NS},{LON},{EW},{SPD},{HDG},45,265.5,0.60,0.40,airtel,0,1,25.6,4.0,0,O,29,404,97,06BC,3014,31,06BC,8E3C,31,06BC,8E1E,31,06BC,6E01,31,06BC,585A,0000,00,0,85091.887,0,0,{SEQ},(),{CRC}*";
-const TD_DEF = {ip: '154.210.168.75', port: '4002', lat: '30.0098235', lon: '77.5719748', url: 'https://xudvdqopdntcgnwzkiny.supabase.co/functions/v1/send'};
+const TD_DEF = {ip: '154.210.168.75', port: '4002', lat: '30.0098235', lon: '77.5719748', url: 'PASTE_YOUR_NEW_SUPABASE_PROJECT_URL_HERE/functions/v1/send'};
 let tdEvery = 10; // seconds between two packets (set from the Interval box)
 let tdCrlf = false; // Admin option: add \r\n at the end of each packet
 function tdIntSet(v) { const n = parseFloat(v); if (Number.isFinite(n) && n >= 1 && n <= 86400) tdEvery = n; }
@@ -2446,7 +2446,7 @@ function tdUI() {
 const tdFind = (o, id) => tdVeh.find(v => v.owner === o && v.id === id);
 const tdRow = r => { const d = Object.assign({}, r); delete d.owner; return {owner: r.owner, kind: TDV + r.id, data: d, updated_at: new Date().toISOString()}; };
 const tdFmtDT = s => { if (!s) return ''; const d = new Date(s); if (isNaN(d)) return ''; const z = n => String(n).padStart(2, '0'); return z(d.getDate()) + '-' + z(d.getMonth() + 1) + '-' + d.getFullYear() + ' ' + z(d.getHours()) + ':' + z(d.getMinutes()) + ':' + z(d.getSeconds()); };
-const TD_VLTD = 'https://xudvdqopdntcgnwzkiny.supabase.co/functions/v1/bright-endpoint'; // Supabase function that checks vtsdgm.up.in
+const TD_VLTD = 'https://xudvdqopdntcgnwzkiny.supabase.co/functions/v1/bright-endpoint'; // TODO: this "VLTD status check" function (vtsdgm.up.in) is NOT part of this fix yet -- "Check Vehicle Status" button will keep failing until this is rebuilt separately
 async function tdSaveRec(r, keep) { if (!keep) r.updated = new Date().toISOString(); const w = await sb.from('ib_docs').upsert(tdRow(r), {onConflict: 'owner,kind'}); if (w.error) throw w.error; }
 async function tdLoad() {
   if (!cur) return;
