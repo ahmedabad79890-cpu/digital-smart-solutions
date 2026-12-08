@@ -2556,7 +2556,7 @@ async function renderTD() {
   if (adm && !tdAdminCfg) { await tdEnsureAdminCfg(); if (tab !== 'td') return; }
   const c = adm && tdRun && tdJob && tdJob.adm ? tdJob.c : tdCfg();
   const fld = (id, label, val, extra) => `<div class="f"><input id="${id}" value="${esc(val)}" autocomplete="off" ${extra || ''}><label for="${id}">${label}</label></div>`;
-  $('#main').innerHTML = `<div class="bar"><h2 style="margin:0">Update Tempering Data</h2><button class="ghost" onclick="tdLoad()">Refresh</button></div>
+  $('#main').innerHTML = `<div class="bar"><h2 style="margin:0">Update Tempering Data</h2><span id="td-pts" hidden></span><button class="ghost" onclick="tdLoad()">Refresh</button></div>
   <div class="tdp"><div class="td-layout">
     <div class="glass"><div class="stack">
       ${fld('td-imei', 'IMEI', tdJob ? tdJob.imei : '', `inputmode="numeric" maxlength="15" placeholder="15 digit IMEI" data-lock onkeydown="if (event.key === 'Enter') tdStart()"`)}
@@ -2586,6 +2586,7 @@ async function renderTD() {
   tdStatus(tdMsg.t, tdMsg.s);
   const pk = $('#td-pk'); if (pk) pk.textContent = tdPkt;
   tdUI(); tdLoad();
+  tdPtsLoad().then(tdPtsDraw).catch(() => {});
 }
 /* vehicle number typed -> IMEI of the same vehicle (from the Vehicle Database / Report) is filled in automatically */
 let tdAutoImei = '';
@@ -2996,6 +2997,41 @@ function tdAdvance(j) {
 }
 
 /* send loop */
+/* ---------- Points: Admin gives a user N points; each NEW IMEI started in the loop uses 1 point ---------- */
+const TDP = 'tdpts'; // ib_docs row per user: {imeis: [...]} = IMEIs that already used a point
+let tdPts = null; // null = unlimited (Admin, or no points set); else {total, used: []}
+async function tdPtsLoad() {
+  if (!cur || cur.role === 'admin') { tdPts = null; return; }
+  await tdFreshUser(); // newest points the Admin set
+  const t = cur.perms ? cur.perms._pts : null;
+  const total = t == null || t === '' ? NaN : parseInt(t, 10);
+  if (!Number.isFinite(total)) { tdPts = null; return; }
+  const q = await sb.from('ib_docs').select('data').eq('owner', cur.id).eq('kind', TDP).maybeSingle();
+  if (q.error) throw q.error;
+  tdPts = {total, used: q.data && q.data.data && Array.isArray(q.data.data.imeis) ? q.data.data.imeis : []};
+}
+function tdPtsDraw() {
+  const e = $('#td-pts'); if (!e) return;
+  if (!tdPts) { e.hidden = true; return; }
+  const left = Math.max(0, tdPts.total - tdPts.used.length);
+  e.hidden = false;
+  e.style.cssText = 'margin-left:auto;padding:6px 14px;border-radius:99px;font-size:14px;border:1px solid ' + (left ? '#e6b34a' : '#e07a6b') + ';background:' + (left ? '#fff6e0' : '#ffe9e5') + ';color:#3a2a05';
+  e.innerHTML = 'Points left: <b>' + left + '</b> of ' + tdPts.total;
+}
+async function tdPtsUse(imei) { // '' = allowed to start, otherwise the message to show
+  if (!cur || cur.role === 'admin') return '';
+  try {
+    await tdPtsLoad();
+    if (!tdPts) return '';
+    if (tdPts.used.includes(imei)) return ''; // same IMEI again: no new point
+    if (tdPts.used.length >= tdPts.total) return 'No points left (' + tdPts.used.length + ' of ' + tdPts.total + ' used). Ask the Admin to add more points.';
+    const used = tdPts.used.concat(imei);
+    const w = await sb.from('ib_docs').upsert({owner: cur.id, kind: TDP, data: {imeis: used}, updated_at: new Date().toISOString()}, {onConflict: 'owner,kind'});
+    if (w.error) throw w.error;
+    tdPts.used = used;
+    return '';
+  } catch (e) { console.error(e); return 'Could not check your points. Check the internet and try again.'; }
+}
 async function tdStart() {
   if (tdRun || !cur || !can('td')) return;
   const adm = cur.role === 'admin', imei = ($('#td-imei').value || '').replace(/\s+/g, '');
@@ -3005,6 +3041,13 @@ async function tdStart() {
   tdEvery = iv;
   const c = adm ? tdReadCfg('tp') : tdCfg(); // use saved settings now, so the first packet goes out immediately
   if (!c.ip || !(+c.port > 0 && +c.port < 65536)) { tdStatus('Server IP / port is not set. Ask the Admin.', 'err'); return; }
+  if (!adm) { // points: a NEW IMEI uses 1 point
+    const b0 = $('#td-start'); if (b0) b0.disabled = true;
+    const why = await tdPtsUse(imei);
+    tdPtsDraw();
+    if (why) { tdUI(); tdStatus(why, 'err'); return; }
+    if (tdRun) return;
+  }
   let sel = tdSel ? tdVeh.find(v => v.owner + '/' + v.id === tdSel) : null;
   if (!sel || sel.imei !== imei) sel = tdVeh.find(v => v.owner === cur.id && v.imei === imei) || tdVeh.find(v => v.imei === imei) || null;
   const num = (x, d) => { const n = parseFloat(x); return Number.isFinite(n) ? n : parseFloat(d); };
@@ -3223,13 +3266,15 @@ const PERMS = [['dash', 'Dashboard'], ['new', 'Create invoice'], ['invoices', 'V
 const MINE_PERMS = [['mdash', 'Mines Dashboard'], ['mtrucks', 'Trucks (view list)'], ['mtrucksedit', 'Trucks: add / edit / delete'], ['mtrips', 'Trips & Loads (view)'], ['mtripsadd', 'Trips & Loads: add / delete entries']];
 const DEF_MINE = ['mdash', 'mtrucks', 'mtrips'];
 const DEF_PERMS = ['dash', 'new', 'invoices', 'inv', 'payment', 'addcust', 'invadd', 'invbulk', 'recharge'];
-let usersCache = [], usersLoaded = false, billCounts = {}, editU = null;
+let usersCache = [], usersLoaded = false, billCounts = {}, editU = null, ptsUsed = {};
 async function loadUsers() {
   const r = await sb.from('ib_profiles').select('*').eq('role', 'user').order('created_at');
   if (r.error) throw r.error;
   usersCache = r.data;
   const c = await sb.rpc('ib_bill_counts'); billCounts = {};
   if (!c.error) (c.data || []).forEach(x => { billCounts[x.owner] = Number(x.n); });
+  ptsUsed = {}; // IMEIs each user has already used a point for
+  try { const pq = await sb.from('ib_docs').select('owner,data').eq('kind', 'tdpts'); if (!pq.error) (pq.data || []).forEach(x => { ptsUsed[x.owner] = x.data && Array.isArray(x.data.imeis) ? x.data.imeis : []; }); } catch (e) { /* points column will show 0 used */ }
   usersLoaded = true;
 }
 const oldUsers = () => { try { return JSON.parse(localStorage.getItem(USERS_KEY)) || []; } catch (e) { return []; } };
@@ -3248,6 +3293,7 @@ async function renderUsers() {
   const users = usersCache;
   const u = users.find(x => x.id === editU) || {username: '', name: '', phone: '', gstin: '', address: '', prefix: 'INV-', perms: Object.fromEntries(DEF_PERMS.concat(DEF_MINE).map(k => [k, true]))};
   const pm = u.perms || {}, tdc = tdNorm(editU ? pm._td : tdAdminCfg);
+  const ptsVal = pm._pts != null && pm._pts !== '' ? pm._pts : (editU ? '' : 0), usedList = editU ? (ptsUsed[editU] || []) : [];
   const oAdmin = oldData(KEY), oUsers = oldUsers();
   const hasOld = !viewing() && ((oAdmin && (oldBills(oAdmin) || (oAdmin.products || []).length || (oAdmin.customers || []).length)) || oUsers.length);
   $('#main').innerHTML = `
@@ -3276,6 +3322,12 @@ async function renderUsers() {
       <div class="perms">${PERMS.map(([k, l]) => `<label><input type="checkbox" id="pm-${k}" ${pv(pm, k) ? 'checked' : ''}>${l}</label>`).join('')}</div>
       <div class="sec">IoT Mines rights (what this user can do)</div>
       <div class="perms">${MINE_PERMS.map(([k, l]) => `<label><input type="checkbox" id="pm-${k}" ${pm[k] ? 'checked' : ''}>${l}</label>`).join('')}</div>
+      <div class="sec">Points (Update Tempering Data)</div>
+      <div class="grid">
+        <div><label for="up-pts">Points = how many NEW IMEIs this user can start the loop with</label><input id="up-pts" inputmode="numeric" placeholder="Blank = unlimited" value="${esc(ptsVal)}"></div>
+        ${editU ? `<div><label>Used so far: ${usedList.length}</label><div class="small" style="word-break:break-all;color:var(--muted)">${usedList.length ? esc(usedList.join(', ')) : 'No IMEI used yet'}</div>${usedList.length ? `<button type="button" class="ghost" style="margin-top:6px" onclick="resetPts('${editU}')">Reset used points</button>` : ''}</div>` : ''}
+      </div>
+      <div style="color:var(--muted);font-size:13px;margin-top:6px">Each NEW IMEI the user starts uses 1 point. Starting the same IMEI again does not use another point. Example: 4 points = 4 different IMEIs.</div>
       <div class="sec">Tempering Data settings (hidden from this user, they only enter IMEI)</div>
       <div class="grid">
         <div><label for="td-ip">Server IP</label><input id="td-ip" value="${esc(tdc.ip)}"></div>
@@ -3292,16 +3344,17 @@ async function renderUsers() {
       </div>
     </div>
     <div class="card"><h3>Accounts</h3><div class="scroll"><table>
-      <thead><tr><th>Logo</th><th>Company</th><th>User ID</th><th>Software</th><th>Rights</th><th class="num">Bills</th><th></th></tr></thead>
+      <thead><tr><th>Logo</th><th>Company</th><th>User ID</th><th>Software</th><th>Rights</th><th>Points</th><th class="num">Bills</th><th></th></tr></thead>
       <tbody>${users.length ? users.map(x => `<tr>
         <td>${x.logo ? `<img class="logo-thumb" src="${x.logo}" alt="">` : ''}</td>
         <td>${esc(x.name)}<div class="small" style="color:var(--muted)">${esc(x.gstin)}</div></td><td>${esc(x.username)}</td>
         <td>${MODS.filter(([k]) => (Array.isArray((x.perms || {})._mods) ? x.perms._mods : ['bill']).includes(k)).map(m => m[1]).join(', ')}</td>
         <td class="rt">${PERMS.filter(([k]) => pv(x.perms || {}, k) && (Array.isArray((x.perms || {})._mods) ? x.perms._mods : ['bill']).includes('bill')).concat(MINE_PERMS.filter(([k]) => (x.perms || {})[k] && Array.isArray(x.perms._mods) && x.perms._mods.includes('mines'))).map(p => p[1]).join(', ') || 'None'}</td>
+        <td>${(() => { const t = (x.perms || {})._pts, n = (ptsUsed[x.id] || []).length; return t == null || t === '' ? 'Unlimited' + (n ? ' (' + n + ' used)' : '') : '<b>' + Math.max(0, t - n) + '</b> left<div class="small" style="color:var(--muted)">' + n + ' / ' + t + ' used</div>'; })()}</td>
         <td class="num">${billCounts[x.id] || 0}</td>
         <td><div class="row-actions"><button class="ghost" onclick="viewAs('${x.id}')">Open data</button><button class="ghost" onclick="editU = '${x.id}'; tmpLogo = usersCache.find(y => y.id === '${x.id}').logo || ''; renderUsers(); window.scrollTo(0, 0)">Edit</button>
         <button class="ghost danger" onclick="delUser('${x.id}')">Delete</button></div></td></tr>`).join('')
-        : '<tr><td colspan="7" class="empty">No accounts yet. Create the first one above.</td></tr>'}</tbody></table></div></div>
+        : '<tr><td colspan="8" class="empty">No accounts yet. Create the first one above.</td></tr>'}</tbody></table></div></div>
     ${hasOld ? `<div class="card"><h3>Old data found in this browser</h3>
       <p style="margin-top:0;color:var(--muted)">Data saved earlier in this browser can be moved to Supabase in one click. After that it opens on every device.</p>
       ${oAdmin && (oldBills(oAdmin) || (oAdmin.products || []).length || (oAdmin.customers || []).length) ? `<div class="row-actions" style="margin-bottom:12px"><button class="btn" onclick="moveAdmin()">Move Admin data (${oldBills(oAdmin)} bills)</button></div>` : ''}
@@ -3333,6 +3386,9 @@ async function saveUser() {
   if (!mods.length) { toast('Tick at least one software (IoT Bill or IoT Mines).'); return; }
   if (!Object.values(perms).some(Boolean)) { toast('Give at least one right.'); return; }
   perms._mods = mods;
+  const ptsRaw = ($('#up-pts') ? $('#up-pts').value : '').trim();
+  if (ptsRaw !== '' && !/^\d{1,6}$/.test(ptsRaw)) { toast('Points must be a whole number (0 or more). Leave blank for unlimited.'); return; }
+  if (ptsRaw !== '') perms._pts = parseInt(ptsRaw, 10);
   const data = {name, phone: $('#uph').value.trim(), gstin: $('#ug').value.trim().toUpperCase(), address: $('#ua').value.trim(), logo: tmpLogo, perms: Object.assign({}, perms, {_td: tdReadCfg('td')})};
   const btn = $('#usave'); btn.disabled = true;
   try {
@@ -3342,6 +3398,14 @@ async function saveUser() {
     } else await createAccount(username, pw, Object.assign({prefix: $('#ux').value || 'INV-'}, data));
   } catch (e) { btn.disabled = false; toast(errMsg(e)); return; }
   editU = null; tmpLogo = ''; usersLoaded = false; toast('Account saved'); renderUsers();
+}
+async function resetPts(id) {
+  if (!confirm('Reset the used points of this user? The user can then use the points again.')) return;
+  try {
+    const w = await sb.from('ib_docs').upsert({owner: id, kind: 'tdpts', data: {imeis: []}, updated_at: new Date().toISOString()}, {onConflict: 'owner,kind'});
+    if (w.error) throw w.error;
+    ptsUsed[id] = []; toast('Used points reset.'); renderUsers();
+  } catch (e) { toast('Could not reset: ' + errMsg(e)); }
 }
 async function delUser(id) {
   if (!confirm('Delete this account and ALL its bills? This cannot be undone.')) return;
