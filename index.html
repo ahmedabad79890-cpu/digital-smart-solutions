@@ -589,8 +589,8 @@ const bizSnap = id => { const b = db.businesses.find(x => x.id === id) || defBiz
 let db = defaults();
 
 /* ---------- Supabase (login + online data) ---------- */
-const SB_URL = 'https://pymxqexyhighgslzrqze.supabase.co';
-const SB_KEY = 'sb_publishable_LRypHFBar9BfTSgSk_GWHQ_XEY1Prpy'; // public key: safe to keep in this file
+const SB_URL = 'https://awcuiwfepbegcmxwvjln.supabase.co';
+const SB_KEY = 'sb_publishable_1eJ-iVz-L24u0JxCKolYKA_14IdYJyx'; // public key: safe to keep in this file
 const MAIL = '@iotbilling.app'; // User ID becomes user@iotbilling.app behind the scenes
 const sb = window.supabase ? window.supabase.createClient(SB_URL, SB_KEY) : null;
 const toEmail = n => String(n).trim().toLowerCase() + MAIL;
