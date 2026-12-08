@@ -3273,11 +3273,45 @@ async function login() {
       if (s.error || !s.data) { await sb.auth.signOut(); err('Could not finish sign in. Run the PIN SQL in Supabase.'); return; }
       try { localStorage.setItem(STAMP_KEY, s.data); } catch (e) {}
     }
+    await claimDevice(prof.id);
     err('Opening your account…');
     await startSession(prof);
   } catch (e) { console.error(e); err('Could not sign in. Check the internet and try again.'); }
   finally { btn.disabled = false; }
 }
+
+/* ---------- Single-device login: only the most recently signed-in device/browser stays logged in ---------- */
+const DEVICE_KEY = 'ib-device-tag';
+function newDeviceTag() {
+  try { return crypto.randomUUID(); } catch (e) { return 'd' + Date.now() + Math.random().toString(36).slice(2); }
+}
+async function claimDevice(id) { // called right after a successful login: this device becomes the only allowed one
+  const tag = newDeviceTag();
+  try { localStorage.setItem(DEVICE_KEY, tag); } catch (e) {}
+  try { await sb.from('ib_profiles').update({device_tag: tag}).eq('id', id); } catch (e) { /* best effort; deviceGuard will retry the check later */ }
+}
+let deviceChecking = false;
+async function deviceKick() {
+  await flush().catch(() => {}); // save pending work while the old session still works
+  const was = cur; cur = null;
+  try { await sb.auth.signOut(); } catch (e) {}
+  cur = was; if (cur) endSession();
+  $('#le').textContent = 'This account is signed in on another device. Please contact your Admin if you need another User ID.';
+}
+async function deviceGuard() { // runs periodically on both web and APK
+  if (!sb || !cur || deviceChecking) return;
+  deviceChecking = true;
+  try {
+    const r = await sb.from('ib_profiles').select('device_tag').eq('id', cur.id).maybeSingle();
+    if (r.error || !r.data) return; // offline or server busy: check again later
+    const mine = localStorage.getItem(DEVICE_KEY);
+    if (r.data.device_tag && mine && r.data.device_tag !== mine) await deviceKick();
+  } catch (e) { /* ignore, retry later */ }
+  finally { deviceChecking = false; }
+}
+setInterval(deviceGuard, 15000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) deviceGuard(); });
+window.addEventListener('online', deviceGuard);
 function endSession() {
   curMod = 'bill'; document.body.classList.remove('mines'); $('#modbar').hidden = true; mEditT = null;
   clearTimeout(syncTimer); dirty = false; syncing = false;
@@ -3344,7 +3378,15 @@ if (IS_APK) {
     }
     $('#le').textContent = 'Opening your account…';
     const prof = await getProfile(s.data.session.user.id);
-    if (prof) await startSession(prof); else { $('#le').textContent = ''; await sb.auth.signOut(); }
+    if (prof) {
+      const mine = localStorage.getItem(DEVICE_KEY);
+      if (prof.device_tag && mine && prof.device_tag !== mine) {
+        try { await sb.auth.signOut(); } catch (e) {}
+        $('#le').textContent = 'This account is signed in on another device. Please contact your Admin if you need another User ID.';
+        return;
+      }
+      await startSession(prof);
+    } else { $('#le').textContent = ''; await sb.auth.signOut(); }
   } catch (e) { console.error(e); $('#le').textContent = 'Could not open your account. Please sign in again.'; }
 })();
 </script>
