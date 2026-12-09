@@ -2504,6 +2504,8 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && cu
 /* Same packet, CRC32 and packet counting as the "TCP Continuous Client" page. */
 const TD_TPL = "$DP,TNOWTN,2.0.8,NR,01,L,{IMEI},0000,1,{DATE},{TIME},{LAT},{NS},{LON},{EW},{SPD},{HDG},45,265.5,0.60,0.40,airtel,0,1,25.6,4.0,0,O,29,404,97,06BC,3014,31,06BC,8E3C,31,06BC,8E1E,31,06BC,6E01,31,06BC,585A,0000,00,0,85091.887,0,0,{SEQ},(),{CRC}*";
 const TD_DEF = {ip: '154.210.168.75', port: '4002', lat: '30.0098235', lon: '77.5719748', url: 'https://awcuiwfepbegcmxwvjln.supabase.co/functions/v1/hyper-function'};
+const TD_PORTS = ['4000', '4002']; // Port dropdown (Admin + User)
+let tdPort = ''; // port chosen in the dropdown
 let tdEvery = 10; // seconds between two packets (set from the Interval box)
 let tdCrlf = false; // Admin option: add \r\n at the end of each packet
 function tdIntSet(v) { const n = parseFloat(v); if (Number.isFinite(n) && n >= 1 && n <= 86400) tdEvery = n; }
@@ -2524,6 +2526,7 @@ function tdNorm(c) {
 }
 function tdReadCfg(pre) { const g = id => { const e = $('#' + pre + '-' + id); return e ? e.value : ''; }; return tdNorm({ip: g('ip'), port: g('port'), lat: g('lat'), lon: g('lon'), url: g('url')}); }
 const tdCfg = () => tdNorm(cur.role === 'admin' ? tdAdminCfg : (cur.perms && cur.perms._td));
+const tdPortSel = c => TD_PORTS.includes(tdPort) ? tdPort : (TD_PORTS.includes(String(c && c.port)) ? String(c.port) : TD_PORTS[TD_PORTS.length - 1]); // chosen port, else saved one, else 4002
 async function tdEnsureAdminCfg() {
   if (tdAdminCfg || !cur || cur.role !== 'admin') return;
   try { const r = await sb.from('ib_docs').select('data').eq('owner', cur.id).eq('kind', 'tdcfg').maybeSingle(); tdAdminCfg = (r.data && r.data.data) || {}; }
@@ -2563,9 +2566,9 @@ async function renderTD() {
       ${fld('td-veh', 'Vehicle No', tdJob ? tdJob.veh || '' : '', `placeholder="e.g. UP79AT4176" style="text-transform:uppercase" oninput="tdVehFill(this.value)" onkeydown="if (event.key === 'Enter') tdCheckBtn()"`)}
       ${fld('td-int', 'Interval (seconds)', tdEvery, `inputmode="decimal" placeholder="e.g. 10" data-lock oninput="tdIntSet(this.value)" onkeydown="if (event.key === 'Enter') tdStart()"`)}
       <div class="f"><select id="td-tz" data-lock onchange="tdTZ = this.value" style="width:100%;height:56px;padding:20px 16px 4px;border:1.5px solid var(--tl);border-radius:16px;background:rgba(255,255,255,.7)"><option value="utc" ${tdTZ === 'utc' ? 'selected' : ''}>UTC</option><option value="ist" ${tdTZ === 'ist' ? 'selected' : ''}>IST (India, UTC+5:30)</option></select><label style="position:absolute;left:16px;top:8px;margin:0;font-size:11.5px;font-weight:600;color:var(--acc)">Date/Time sent as</label></div>
+      <div class="f"><select id="tp-port" data-lock onchange="tdPort = this.value" style="width:100%;height:56px;padding:20px 16px 4px;border:1.5px solid var(--tl);border-radius:16px;background:rgba(255,255,255,.7)">${TD_PORTS.map(p => `<option value="${p}" ${p === tdPortSel(c) ? 'selected' : ''}>${p}</option>`).join('')}</select><label style="position:absolute;left:16px;top:8px;margin:0;font-size:11.5px;font-weight:600;color:var(--acc)">Port</label></div>
       ${adm ? `<div class="two">${fld('tp-lat', 'Lat', c.lat, `inputmode="decimal" data-lock oninput="tdLatPaste(this)"`)}${fld('tp-lon', 'Lon', c.lon, `inputmode="decimal" data-lock`)}</div>
       ${fld('tp-ip', 'Server IP', c.ip, 'data-lock')}
-      ${fld('tp-port', 'Port', c.port, `inputmode="numeric" data-lock`)}
       ${fld('tp-url', 'Send address (Supabase function)', c.url, 'data-lock')}
       <label style="display:flex;gap:8px;align-items:center;cursor:pointer;font-size:14px;color:#334155"><input type="checkbox" id="td-crlf" data-lock style="width:auto;height:auto" ${tdCrlf ? 'checked' : ''} onchange="tdCrlf = this.checked">Add CRLF (\\r\\n) at end of packet</label>` : ''}
       <div class="btns"><button class="tbtn" id="td-start" onclick="tdStart()">START LOOP</button><button class="tbtn" id="td-stop" onclick="tdStop()" disabled>STOP</button></div>
@@ -3040,6 +3043,7 @@ async function tdStart() {
   if (!Number.isFinite(iv) || iv < 1) { tdStatus('Interval must be 1 second or more.', 'err'); return; }
   tdEvery = iv;
   const c = adm ? tdReadCfg('tp') : tdCfg(); // use saved settings now, so the first packet goes out immediately
+  const pSel = $('#tp-port'); if (pSel && TD_PORTS.includes(pSel.value)) { c.port = pSel.value; tdPort = pSel.value; } // port picked in the dropdown (Admin + User)
   if (!c.ip || !(+c.port > 0 && +c.port < 65536)) { tdStatus('Server IP / port is not set. Ask the Admin.', 'err'); return; }
   if (!adm) { // points: a NEW IMEI uses 1 point
     const b0 = $('#td-start'); if (b0) b0.disabled = true;
@@ -3057,7 +3061,7 @@ async function tdStart() {
   tdRun = true; tdSent = 0; tdPkt = '';
   tdUI(); tdStatus('Sending first packet…', 'sending');
   const job = tdJob;
-  if (!adm) tdFreshUser().then(() => { if (tdRun && tdJob === job) job.c = tdCfg(); }); // newest IP / port, picked up in the background
+  if (!adm) tdFreshUser().then(() => { if (tdRun && tdJob === job) { job.c = tdCfg(); job.c.port = tdPortSel(job.c); } }); // newest IP / port, picked up in the background
   tdLoop(); // first packet goes out right now
 }
 function tdStop() {
