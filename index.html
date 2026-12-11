@@ -325,6 +325,61 @@ aside button .nb{display:inline-block;min-width:20px;margin-left:8px;padding:0 6
 .rr-note.bad{color:var(--danger)}
 .rr-act{display:grid;gap:6px;min-width:190px}
 
+/* ---- Tempering bill: bell + notification + bill ---- */
+#tbBell{display:none}
+body.in.tbon #tbBell{display:flex;align-items:center;justify-content:center;position:fixed;top:10px;right:16px;z-index:12;width:44px;height:44px;border:0;border-radius:50%;background:#fff;color:#0f172a;font-size:21px;box-shadow:0 2px 10px rgba(15,23,42,.25);cursor:pointer}
+#tbBell .c{position:absolute;top:-3px;right:-3px;min-width:20px;height:20px;padding:0 5px;border-radius:99px;background:#e5484d;color:#fff;font-size:11.5px;font-weight:700;line-height:20px;text-align:center}
+#tbBell .c[hidden]{display:none}
+#tbBell.ring{animation:tbRing 1s ease 2}
+@keyframes tbRing{0%,100%{transform:rotate(0)}20%{transform:rotate(14deg)}40%{transform:rotate(-12deg)}60%{transform:rotate(8deg)}80%{transform:rotate(-5deg)}}
+@media (max-width:720px){body.in.tbon #tbBell{top:8px;right:62px}}
+#tbPanel{position:fixed;top:62px;right:16px;z-index:25;width:min(380px,calc(100vw - 24px));max-height:70vh;overflow:auto;background:#fff;border-radius:14px;box-shadow:0 12px 40px rgba(15,23,42,.28);padding:14px}
+#tbPanel[hidden]{display:none}
+#tbPanel h4{margin:0 0 8px;font-size:15px;display:flex;justify-content:space-between;align-items:center}
+.tbi{display:block;width:100%;text-align:left;border:1px solid #fde68a;background:#fffbeb;border-radius:10px;padding:10px 12px;margin-top:8px;cursor:pointer;color:#0f172a;font:inherit}
+.tbi:hover{background:#fef3c7}
+.tbi b{display:block;font-size:14px}
+.tbi span{font-size:12.5px;color:#64748b}
+#tbPop{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:40;width:min(440px,calc(100vw - 24px));background:#0f172a;color:#fff;border-radius:14px;padding:14px 16px;box-shadow:0 12px 40px rgba(0,0,0,.35);display:flex;gap:12px;align-items:flex-start}
+#tbPop[hidden]{display:none}
+#tbPop .t{flex:1;font-size:13.5px;line-height:1.45}
+#tbPop .t b{display:block;font-size:14.5px;margin-bottom:2px}
+#tbPop button{border:0;border-radius:8px;padding:8px 12px;font-weight:700;cursor:pointer}
+#tbPop .v{background:#f59e0b;color:#111}
+#tbPop .x{background:transparent;color:#cbd5e1;padding:4px 6px;font-size:18px}
+#pay .box.tbwide{max-width:640px;padding:0;overflow:hidden}
+.tbill{font-size:14px;color:#0f172a}
+.tbill .hd{background:linear-gradient(120deg,#0f766e,#0d9488);color:#fff;padding:20px 24px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.tbill .hd h2{margin:0;font-size:20px;color:#fff}
+.tbill .hd .s{font-size:12.5px;opacity:.85}
+.tbill .hd .r{text-align:right}
+.tbill .hd .r b{display:block;font-size:18px;letter-spacing:.5px}
+.tbill .bd{padding:18px 24px}
+.tbill .to{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;background:#f0fdfa;border-left:4px solid #0d9488;border-radius:8px;padding:10px 14px;margin-bottom:14px}
+.tbill .to small{display:block;color:#64748b;font-size:11.5px;text-transform:uppercase;letter-spacing:.5px}
+.tbill .msg{background:#fffbeb;border:1px solid #fde68a;border-radius:8px;padding:10px 14px;margin-bottom:14px;line-height:1.5}
+.tbill .sum{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:14px}
+.tbill .sum div{border:1px solid #e2e8f0;border-radius:10px;padding:10px 12px;text-align:center}
+.tbill .sum small{display:block;color:#64748b;font-size:11.5px}
+.tbill .sum b{font-size:20px}
+.tbill .sum .g{background:#0f766e;border-color:#0f766e;color:#fff}.tbill .sum .g small{color:#ccfbf1}
+.tbill table{width:100%;border-collapse:collapse;font-size:13px}
+.tbill th{background:#f1f5f9;text-align:left;padding:8px;border-bottom:2px solid #cbd5e1}
+.tbill td{padding:7px 8px;border-bottom:1px solid #e2e8f0}
+.tbill .num{text-align:right;font-variant-numeric:tabular-nums}
+.tbill tfoot td{font-weight:700;border-top:2px solid #0f766e;border-bottom:0}
+.tbill .st{display:inline-block;padding:3px 12px;border-radius:99px;font-weight:700;font-size:12px;background:#fef3c7;color:#b45309}
+.tbill .st.ok{background:#dcfce7;color:#15803d}
+.tbill .ft{padding:12px 24px 20px;display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;border-top:1px solid #e2e8f0}
+@media (max-width:520px){.tbill .sum{grid-template-columns:1fr 1fr}.tbill .sum .g{grid-column:1/-1}.tbill .hd .r{text-align:left}.tbill .tsc{overflow-x:auto}}
+@media print{
+  body.tbprint>*:not(#pay){display:none !important}
+  body.tbprint>#pay{display:block !important;position:static !important;background:none !important;padding:0 !important;overflow:visible !important}
+  body.tbprint #pay .box{max-width:none !important;margin:0 !important;border-radius:0;box-shadow:none}
+  body.tbprint .tbill .ft{display:none}
+  body.tbprint .tbill .hd,body.tbprint .tbill .sum .g{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
+
 /* ---- Tempering Dashboard (graphs) ---- */
 .tdd .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px;margin-bottom:18px}
 .tdd .kpi{position:relative;overflow:hidden;background:rgba(255,255,255,.75);border:1px solid rgba(255,255,255,.9);border-radius:20px;padding:18px 20px;box-shadow:0 8px 28px rgba(31,38,135,.10)}
@@ -677,6 +732,9 @@ body.mines #toast{background:#d9a441;color:#14110a}
     <div class="row-actions"><button class="btn" onclick="pickChoice('old')">Old bill</button><button class="btn" onclick="pickChoice('new')">New bill</button><button class="ghost" onclick="$('#choice').hidden=true">Cancel</button></div>
   </div>
 </div>
+<button id="tbBell" type="button" aria-label="Payment notifications" onclick="tbToggle()">&#128276;<span class="c" id="tbCnt" hidden></span></button>
+<div id="tbPanel" hidden></div>
+<div id="tbPop" hidden role="alert"></div>
 <button id="mnu" type="button" aria-label="Show or hide menu" onclick="document.body.classList.toggle('mhide')">&#9776;</button>
 <div class="app">
   <aside onclick="if(event.target.closest('button[data-tab]'))document.body.classList.add('mhide')">
@@ -1786,7 +1844,7 @@ const invRow = (i, del, lbl) => `<tr><td>${esc(i.no)}</td><td>${esc(i.date)}</td
 function rerender() { if (tab === 'dash') renderDash(); else if (tab === 'invoices') drawInvoiceRows(); }
 let payId = null;
 function openPay(id) { if (!can('payment')) return; payId = id; drawPay(); $('#pay').hidden = false; }
-function closePay() { $('#pay').hidden = true; payId = null; }
+function closePay() { $('#pay').hidden = true; payId = null; $('#paybox').classList.remove('tbwide'); }
 function drawPay() {
   const inv = db.invoices.find(x => x.id === payId); if (!inv) return closePay();
   const pays = inv.payments || [], due = dueOf(inv);
@@ -2663,9 +2721,187 @@ async function tdPay(o, id, el) {
   const r = tdFind(o, id); if (!r) return;
   const old = r.pay || 'Pending', val = el.value;
   r.pay = val; el.className = 'paysel ' + tdPayCls(val);
-  try { await tdSaveRec(r, true); toast('Payment status: ' + val); tdDraw(); }
+  try { await tdSaveRec(r, true); toast('Payment status: ' + val); tdDraw(); tbPoll(); }
   catch (e) { console.error(e); r.pay = old; el.value = old; el.className = 'paysel ' + tdPayCls(old); toast('Could not save: ' + errMsg(e)); }
 }
+/* ---------- Tempering bill: 24 hrs after the day, the user gets a payment notification until Admin sets Payment status = Done ---------- */
+const TB_RATE = 100;      // rupees per vehicle
+const TB_AFTER_H = 24;    // bill for a date is sent 24 hrs after that date starts (i.e. once the full day is over)
+const TB_REPEAT_H = 6;    // remind again every 6 hrs while the payment is still Pending
+const TB_CO = 'IoT Solutions Private Limited';
+let tbBills = [], tbTimer = null, tbBusy = false, tbFirst = true;
+const tbDay = s => { const d = new Date(s); if (isNaN(d)) return ''; const z = n => String(n).padStart(2, '0'); return d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()); };
+const tbOk = () => !!cur && (cur.role === 'admin' || can('td'));
+const tbPending = v => !TD_PAY.some(p => p[0] === v.pay) || v.pay === 'Pending';
+const tbMsg = b => `Dear Client, aapka ${fmtD(b.date)} (24 hrs) ka total update ${b.list.length} vehicle hai. Per vehicle ${money(TB_RATE)}, total amount ${money(b.list.length * TB_RATE)}. Kindly payment karein.`;
+function tbBuild(rows, all) { // all = also bills whose 24 hrs are not over yet (sent to the phone app)
+  const now = Date.now(), map = {};
+  rows.forEach(v => {
+    if (!v.imei || !tbPending(v)) return;
+    const day = tbDay(v.created || v.updated || v.last); if (!day) return;
+    const due = new Date(day + 'T00:00:00').getTime() + TB_AFTER_H * 3600000;
+    if (!all && now < due) return; // 24 hrs not over yet
+    const id = v.owner + '|' + day;
+    (map[id] = map[id] || {id, owner: v.owner, date: day, due, name: v.by || v.user || '', user: v.user || '', list: []}).list.push(v);
+  });
+  return Object.values(map).sort((a, b) => b.date.localeCompare(a.date) || a.name.localeCompare(b.name));
+}
+async function tbPoll() {
+  if (!tbOk() || !sb || tbBusy) return;
+  tbBusy = true;
+  try {
+    const me = cur.id;
+    let q = sb.from('ib_docs').select('owner,data').like('kind', TDV + '%').order('updated_at', {ascending: false}).limit(1000);
+    if (cur.role !== 'admin') q = q.eq('owner', cur.id);
+    const r = await q; if (r.error) throw r.error;
+    if (!cur || cur.id !== me) return;
+    const rows = r.data.map(x => Object.assign({}, x.data, {owner: x.owner}));
+    tbBills = tbBuild(rows);
+    tbBadge(); tbNotify(); tbNativeSync(rows);
+    if (tbWant) { const w = tbWant; tbWant = ''; tbOpen(w); }
+    tbFromNative();
+    if (!$('#tbPanel').hidden) tbPanel();
+  } catch (e) { console.error('bill check', e); }
+  finally { tbBusy = false; }
+}
+function tbBadge() {
+  const n = tbBills.length, c = $('#tbCnt'); if (!c) return;
+  c.textContent = n > 99 ? '99+' : n; c.hidden = !n;
+}
+/* system notification: phone app (Capacitor LocalNotifications) or browser; in-app popup always */
+/* phone app (Android WebView): window.AndroidNotify shows the notification, also when the app is closed */
+const tbAnd = () => { try { return window.AndroidNotify || null; } catch (e) { return null; } };
+let tbWant = '';
+function tbNativeSync(rows) {
+  const A = tbAnd(); if (!A || !cur || cur.role === 'admin') return;
+  const list = tbBuild(rows.filter(v => v.owner === cur.id), true).map(b => ({id: b.id, key: b.id + ':' + b.list.length, due: b.due, title: 'Payment pending: ' + fmtD(b.date), body: tbMsg(b)}));
+  try { A.sync(JSON.stringify(list)); } catch (e) { /* ignore */ }
+}
+function tbFromNative() { // a phone notification was tapped -> open that bill
+  const A = tbAnd(); if (!A || !cur) return;
+  let id = ''; try { id = A.takeOpenBill() || ''; } catch (e) {}
+  if (!id) return;
+  if (tbBills.some(b => b.id === id)) tbOpen(id); else { tbWant = id; tbPoll(); }
+}
+const tbCap = () => { try { return window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.LocalNotifications; } catch (e) { return null; } };
+let tbCapReady = false;
+async function tbCapInit() {
+  const LN = tbCap(); if (!LN || tbCapReady) return;
+  tbCapReady = true;
+  try { await LN.requestPermissions(); } catch (e) {}
+  try { LN.addListener('localNotificationActionPerformed', ev => { const id = ev && ev.notification && ev.notification.extra && ev.notification.extra.bill; if (id) setTimeout(() => tbOpen(id), 300); }); } catch (e) {}
+}
+const tbNumId = s => { let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return Math.abs(h) % 2000000000; };
+function tbSys(b) {
+  if (tbAnd()) return; // phone app shows it natively (tbNativeSync)
+  const title = 'Payment pending: ' + fmtD(b.date), body = tbMsg(b), LN = tbCap();
+  if (LN) { try { LN.schedule({notifications: [{id: tbNumId(b.id), title, body, extra: {bill: b.id}, smallIcon: 'ic_stat_icon_config_sample'}]}); return; } catch (e) { /* fall back */ } }
+  try {
+    if ('Notification' in window && Notification.permission === 'granted') {
+      const n = new Notification(title, {body, tag: 'tb-' + b.id, requireInteraction: true});
+      n.onclick = () => { try { window.focus(); } catch (e) {} tbOpen(b.id); n.close(); };
+    }
+  } catch (e) { /* ignore */ }
+}
+function tbNotify() {
+  if (!cur || cur.role === 'admin') { tbFirst = false; return; } // Admin only gets the bell count; reminders go to the user who updated
+  const due = tbBills.filter(b => b.owner === cur.id); if (!due.length) { tbFirst = false; return; }
+  const now = Date.now(); let fresh = [];
+  due.forEach(b => {
+    const k = 'tb-last:' + b.id + ':' + b.list.length; let t = 0;
+    try { t = +localStorage.getItem(k) || 0; } catch (e) {}
+    if (now - t >= TB_REPEAT_H * 3600000) { fresh.push(b); try { localStorage.setItem(k, now); } catch (e) {} }
+  });
+  if (tbFirst || fresh.length) tbShowPop(fresh[0] || due[0], due.length, true);
+  fresh.slice(0, 5).forEach(tbSys);
+  if (fresh.length) { const bl = $('#tbBell'); if (bl) { bl.classList.remove('ring'); void bl.offsetWidth; bl.classList.add('ring'); } }
+  tbFirst = false;
+}
+/* loud alarm beep (web + app) when the payment popup comes; browsers may block it until the user has tapped the page once */
+function tbBeep() {
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+    const ac = new AC(), g = ac.createGain(); g.gain.value = 1; g.connect(ac.destination);
+    for (let i = 0; i < 6; i++) { // 3 x "bee-baa" alarm, about 2.4 seconds
+      const o = ac.createOscillator(); o.type = 'square'; o.frequency.value = i % 2 ? 660 : 990;
+      o.connect(g); o.start(ac.currentTime + i * 0.4); o.stop(ac.currentTime + i * 0.4 + 0.32);
+    }
+    setTimeout(() => { try { ac.close(); } catch (e) {} }, 3000);
+  } catch (e) { /* ignore */ }
+  try { if (navigator.vibrate) navigator.vibrate([800, 400, 800, 400, 800]); } catch (e) {}
+}
+function tbShowPop(b, n, loud) {
+  const el = $('#tbPop'); if (!el) return;
+  if (loud) tbBeep();
+  el.innerHTML = `<div class="t"><b>&#128276; Payment pending${n > 1 ? ' (' + n + ' bills)' : ''}</b>${esc(tbMsg(b))}</div><div style="display:grid;gap:6px"><button class="v" onclick="tbOpen('${esc(b.id)}')">View bill</button></div><button class="x" aria-label="Close" onclick="$('#tbPop').hidden = true">&times;</button>`;
+  el.hidden = false;
+}
+function tbToggle() {
+  const p = $('#tbPanel'); p.hidden = !p.hidden;
+  if (!p.hidden) { tbPanel(); tbPoll(); }
+}
+function tbPanel() {
+  const p = $('#tbPanel'), adm = cur && cur.role === 'admin';
+  const A = tbAnd(); let off = false; try { off = !!A && !A.enabled(); } catch (e) {}
+  const alerts = A ? (off ? '<button class="ghost" style="width:100%;margin-top:6px" onclick="AndroidNotify.requestPermission()">Turn on notifications</button>' : '')
+    : !tbCap() && 'Notification' in window && Notification.permission === 'default' ? '<button class="ghost" style="width:100%;margin-top:6px" onclick="Notification.requestPermission().then(tbPanel)">Turn on notifications</button>' : '';
+  p.innerHTML = `<h4><span>Payment notifications</span><button class="ghost" style="padding:2px 8px" onclick="$('#tbPanel').hidden = true">&times;</button></h4>${alerts}`
+    + (tbBills.length ? tbBills.map(b => `<button class="tbi" onclick="tbOpen('${esc(b.id)}')"><b>${fmtD(b.date)} &middot; ${b.list.length} vehicle &middot; ${money(b.list.length * TB_RATE)}</b><span>${adm ? esc(b.name) + (b.user && b.user !== b.name ? ' (' + esc(b.user) + ')' : '') + ' &middot; ' : ''}Payment pending &middot; tap to open bill</span></button>`).join('')
+      : '<div class="empty" style="padding:18px 6px">No pending payment. All clear.</div>');
+}
+function tbOpen(id) {
+  const b = tbBills.find(x => x.id === id);
+  $('#tbPanel').hidden = true; $('#tbPop').hidden = true;
+  if (!b) { toast('This bill is already paid.'); return; }
+  const adm = cur && cur.role === 'admin', n = b.list.length, tot = n * TB_RATE, no = 'TD-' + b.date.replace(/-/g, '') + '-' + String(tbNumId(b.owner) % 10000).padStart(4, '0');
+  const rows = b.list.slice().sort((x, y) => String(x.created || '').localeCompare(String(y.created || '')))
+    .map((v, i) => `<tr><td>${i + 1}</td><td><b>${esc(v.vehicle || '—')}</b></td><td><code>${esc(v.imei)}</code></td><td>${esc(tdFmtDT(v.created || v.updated || v.last))}</td><td class="num">${money(TB_RATE)}</td></tr>`).join('');
+  const box = $('#paybox'); box.classList.add('tbwide');
+  box.innerHTML = `<div class="tbill">
+    <div class="hd"><div><h2>${TB_CO}</h2><div class="s">Update Tempering Data &middot; Service Bill</div></div><div class="r"><div class="s">Bill no.</div><b>${no}</b><div class="s">Bill date: ${fmtD(tbDay(new Date()))}</div></div></div>
+    <div class="bd">
+      <div class="to"><div><small>Bill to</small><b>${esc(b.name || 'Client')}</b>${b.user && b.user !== b.name ? `<div class="small" style="color:#64748b">${esc(b.user)}</div>` : ''}</div><div><small>Update date (24 hrs)</small><b>${fmtD(b.date)}</b></div><div><small>Status</small><span class="st">Payment Pending</span></div></div>
+      <div class="msg">${esc(tbMsg(b))}</div>
+      <div class="sum"><div><small>Date</small><b style="font-size:16px">${fmtD(b.date)}</b></div><div><small>Total vehicle update</small><b>${n}</b></div><div class="g"><small>Total (${n} &times; ${money(TB_RATE)})</small><b>${money(tot)}</b></div></div>
+      <div class="tsc"><table><thead><tr><th>#</th><th>Vehicle number</th><th>IMEI</th><th>Updated on</th><th class="num">Amount</th></tr></thead>
+        <tbody>${rows}</tbody>
+        <tfoot><tr><td colspan="3">Total vehicle update: ${n}</td><td class="num">Per vehicle ${money(TB_RATE)}</td><td class="num">${money(tot)}</td></tr></tfoot></table></div>
+      <div class="small" style="color:#64748b;margin-top:12px">This is a system generated bill. The reminder repeats until the payment is marked Done by Admin.</div>
+    </div>
+    <div class="ft">${adm ? `<button class="btn" id="tb-done" onclick="tbDone('${esc(b.id)}')">Mark payment Done</button>` : ''}<button class="ghost" onclick="tbPrint()">Print / Save PDF</button><button class="ghost" onclick="tbClose()">Close</button></div>
+  </div>`;
+  $('#pay').hidden = false;
+}
+function tbClose() { $('#paybox').classList.remove('tbwide'); closePay(); }
+function tbPrint() { document.body.classList.add('tbprint'); setTimeout(() => { window.print(); setTimeout(() => document.body.classList.remove('tbprint'), 500); }, 50); }
+async function tbDone(id) {
+  const b = tbBills.find(x => x.id === id); if (!b || !cur || cur.role !== 'admin') return;
+  if (!confirm(`Mark payment Done for ${b.name || 'this user'} — ${fmtD(b.date)} (${b.list.length} vehicle, ${money(b.list.length * TB_RATE)})?`)) return;
+  const btn = $('#tb-done'); if (btn) btn.disabled = true;
+  let ok = 0;
+  for (const v of b.list) {
+    const r = Object.assign({}, v, {pay: 'Done'});
+    try { await tdSaveRec(r, true); ok++; const t = tdFind(v.owner, v.id); if (t) t.pay = 'Done'; } catch (e) { console.error(e); }
+  }
+  toast(ok === b.list.length ? 'Payment marked Done. The reminder stops for this bill.' : 'Saved ' + ok + ' of ' + b.list.length + '. Try again for the rest.');
+  tbClose(); if (tab === 'td') tdDraw(); tbPoll();
+}
+function tbStart() {
+  tbReset();
+  if (!tbOk()) { tbClearPhone(); return; }
+  document.body.classList.add('tbon'); tbFirst = true;
+  tbCapInit(); try { const A = tbAnd(); if (A && cur.role !== 'admin') A.requestPermission(); } catch (e) {}
+  tbPoll();
+  tbTimer = setInterval(() => { if (cur && !document.hidden) tbPoll(); }, 5 * 60000); // check every 5 minutes
+}
+function tbClearPhone() { try { const A = tbAnd(); if (A) A.sync('[]'); } catch (e) {} }
+function tbReset() {
+  clearInterval(tbTimer); tbTimer = null; tbBills = []; tbBadge();
+  document.body.classList.remove('tbon');
+  const p = $('#tbPanel'); if (p) p.hidden = true; const q = $('#tbPop'); if (q) q.hidden = true;
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden && cur && tbTimer) tbPoll(); });
+
 function tdSelect(o, id) {
   const v = tdFind(o, id); if (!v) return;
   if (tdRun) { toast('Press STOP first.'); return; }
@@ -3487,6 +3723,7 @@ async function startSession(p) {
   curMod = hasMod('bill') ? 'bill' : 'mines';
   applyNav(); go(firstTab() || 'dash');
   rrSeen = null; rrCache = []; setRRBadge(0); pollReq(true);
+  tbStart();
   return true;
 }
 async function login() {
@@ -3556,7 +3793,7 @@ function endSession() {
   clearTimeout(syncTimer); dirty = false; syncing = false;
   sharedDev = []; sentShare = ''; sharedAt = 0; tdStop(); tdAdminCfg = null; tdVeh = []; tdSel = ''; tdSent = 0; tdPkt = ''; tdMsg = {t: 'Result will appear here', s: ''};
   cur = null; acct = null; db = defaults(); remote = {core: {}, invoices: []}; sent = {core: '', inv: {}};
-  rrSeen = null; rrCache = []; setRRBadge(0);
+  rrSeen = null; rrCache = []; setRRBadge(0); tbReset(); tbClearPhone(); tbWant = '';
   document.body.classList.remove('in', 'mhide');
   closeViewer(); closePay(); $('#choice').hidden = true; $('#main').innerHTML = ''; $('#viewbar').hidden = true;
   $('#login').hidden = false; $('#lu').value = ''; $('#lp').value = ''; $('#le').textContent = '';
