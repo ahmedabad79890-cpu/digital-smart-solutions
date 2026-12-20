@@ -2562,7 +2562,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && cu
 /* Same packet, CRC32 and packet counting as the "TCP Continuous Client" page. */
 const TD_TPL = "$DP,TNOWTN,2.0.8,NR,01,L,{IMEI},0000,1,{DATE},{TIME},{LAT},{NS},{LON},{EW},{SPD},{HDG},45,265.5,0.60,0.40,airtel,0,1,25.6,4.0,0,O,29,404,97,06BC,3014,31,06BC,8E3C,31,06BC,8E1E,31,06BC,6E01,31,06BC,585A,0000,00,0,85091.887,0,0,{SEQ},(),{CRC}*";
 const TD_DEF = {ip: '154.210.168.75', port: '4002', lat: '30.0098235', lon: '77.5719748', url: 'https://awcuiwfepbegcmxwvjln.supabase.co/functions/v1/hyper-function'};
-const TD_PORTS = ['4000', '4002']; // Port dropdown (Admin + User)
+const TD_PORTS = ['4000', '4001', '4002', '4003', '4004']; // Port dropdown (Admin + User); 'auto' = one by one 4000 -> 4004
 let tdPort = ''; // port chosen in the dropdown
 let tdEvery = 10; // seconds between two packets (set from the Interval box)
 let tdCrlf = false; // Admin option: add \r\n at the end of each packet
@@ -2584,7 +2584,7 @@ function tdNorm(c) {
 }
 function tdReadCfg(pre) { const g = id => { const e = $('#' + pre + '-' + id); return e ? e.value : ''; }; return tdNorm({ip: g('ip'), port: g('port'), lat: g('lat'), lon: g('lon'), url: g('url')}); }
 const tdCfg = () => tdNorm(cur.role === 'admin' ? tdAdminCfg : (cur.perms && cur.perms._td));
-const tdPortSel = c => TD_PORTS.includes(tdPort) ? tdPort : (TD_PORTS.includes(String(c && c.port)) ? String(c.port) : TD_PORTS[TD_PORTS.length - 1]); // chosen port, else saved one, else 4002
+const tdPortSel = c => tdPort === 'auto' || TD_PORTS.includes(tdPort) ? tdPort : 'auto'; // chosen port, default = Auto (4000 to 4004 one by one)
 async function tdEnsureAdminCfg() {
   if (tdAdminCfg || !cur || cur.role !== 'admin') return;
   try { const r = await sb.from('ib_docs').select('data').eq('owner', cur.id).eq('kind', 'tdcfg').maybeSingle(); tdAdminCfg = (r.data && r.data.data) || {}; }
@@ -2620,11 +2620,11 @@ async function renderTD() {
   $('#main').innerHTML = `<div class="bar"><h2 style="margin:0">Update Tempering Data</h2><span id="td-pts" hidden></span><button class="ghost" onclick="tdLoad()">Refresh</button></div>
   <div class="tdp"><div class="td-layout">
     <div class="glass"><div class="stack">
-      ${fld('td-imei', 'IMEI', tdJob ? tdJob.imei : '', `inputmode="numeric" maxlength="15" placeholder="15 digit IMEI" data-lock onkeydown="if (event.key === 'Enter') tdStart()"`)}
-      ${fld('td-veh', 'Vehicle No', tdJob ? tdJob.veh || '' : '', `placeholder="e.g. UP79AT4176" style="text-transform:uppercase" oninput="tdVehFill(this.value)" onkeydown="if (event.key === 'Enter') tdCheckBtn()"`)}
+      ${fld('td-imei', 'IMEI', tdJob ? tdJob.imei : '', `inputmode="numeric" maxlength="15" placeholder="15 digit IMEI" data-lock oninput="tdImeiFill(this.value)" onkeydown="if (event.key === 'Enter') { tdImeiFill(this.value, true); tdVehFill(($('#td-veh') || {}).value, true); }"`)}
+      ${fld('td-veh', 'Vehicle No', tdJob ? tdJob.veh || '' : '', `placeholder="e.g. UP79AT4176" style="text-transform:uppercase" oninput="tdVehFill(this.value)" onkeydown="if (event.key === 'Enter') tdVehFill(this.value, true)"`)}
       ${fld('td-int', 'Interval (seconds)', tdEvery, `inputmode="decimal" placeholder="e.g. 10" data-lock oninput="tdIntSet(this.value)" onkeydown="if (event.key === 'Enter') tdStart()"`)}
       <div class="f"><select id="td-tz" data-lock onchange="tdTZ = this.value" style="width:100%;height:56px;padding:20px 16px 4px;border:1.5px solid var(--tl);border-radius:16px;background:rgba(255,255,255,.7)"><option value="utc" ${tdTZ === 'utc' ? 'selected' : ''}>UTC</option><option value="ist" ${tdTZ === 'ist' ? 'selected' : ''}>IST (India, UTC+5:30)</option></select><label style="position:absolute;left:16px;top:8px;margin:0;font-size:11.5px;font-weight:600;color:var(--acc)">Date/Time sent as</label></div>
-      <div class="f"><select id="tp-port" data-lock onchange="tdPort = this.value" style="width:100%;height:56px;padding:20px 16px 4px;border:1.5px solid var(--tl);border-radius:16px;background:rgba(255,255,255,.7)">${TD_PORTS.map(p => `<option value="${p}" ${p === tdPortSel(c) ? 'selected' : ''}>${p}</option>`).join('')}</select><label style="position:absolute;left:16px;top:8px;margin:0;font-size:11.5px;font-weight:600;color:var(--acc)">Port</label></div>
+      <div class="f"><select id="tp-port" data-lock onchange="tdPort = this.value" style="width:100%;height:56px;padding:20px 16px 4px;border:1.5px solid var(--tl);border-radius:16px;background:rgba(255,255,255,.7)"><option value="auto" ${tdPortSel(c) === 'auto' ? 'selected' : ''}>Auto (4000 to 4004 one by one)</option>${TD_PORTS.map(p => `<option value="${p}" ${p === tdPortSel(c) ? 'selected' : ''}>${p}</option>`).join('')}</select><label style="position:absolute;left:16px;top:8px;margin:0;font-size:11.5px;font-weight:600;color:var(--acc)">Port</label></div>
       ${adm ? `<div class="two">${fld('tp-lat', 'Lat', c.lat, `inputmode="decimal" data-lock oninput="tdLatPaste(this)"`)}${fld('tp-lon', 'Lon', c.lon, `inputmode="decimal" data-lock`)}</div>
       ${fld('tp-ip', 'Server IP', c.ip, 'data-lock')}
       ${fld('tp-url', 'Send address (Supabase function)', c.url, 'data-lock')}
@@ -2651,7 +2651,7 @@ async function renderTD() {
 }
 /* vehicle number typed -> IMEI of the same vehicle (from the Vehicle Database / Report) is filled in automatically */
 let tdAutoImei = '';
-function tdVehFill(v) {
+function tdVehFill(v, force) {
   if (tdRun) return;
   const im = $('#td-imei'); if (!im) return;
   const n = normVeh(v);
@@ -2660,10 +2660,24 @@ function tdVehFill(v) {
   // not in Vehicle Database -> look in IMEI Inventory (All devices)
   const inv = !hit && n ? allDevs().find(x => x.imei && normVeh(x.vehicle) === n) : null;
   if (hit) {
-    if (!im.value.trim() || im.value === tdAutoImei) { im.value = hit.imei; tdAutoImei = hit.imei; tdSel = hit.owner + '/' + hit.id; tdDraw(); }
+    if (force || !im.value.trim() || im.value === tdAutoImei) { im.value = hit.imei; tdAutoImei = hit.imei; tdSel = hit.owner + '/' + hit.id; tdDraw(); }
   } else if (inv) {
-    if (!im.value.trim() || im.value === tdAutoImei) { im.value = inv.imei; tdAutoImei = inv.imei; tdSel = ''; tdDraw(); }
+    if (force || !im.value.trim() || im.value === tdAutoImei) { im.value = inv.imei; tdAutoImei = inv.imei; tdSel = ''; tdDraw(); }
   } else if (tdAutoImei && im.value === tdAutoImei) { im.value = ''; tdAutoImei = ''; tdSel = ''; tdDraw(); }
+}
+/* IMEI typed -> vehicle number of the same IMEI (Vehicle Database / Inventory) is filled in automatically */
+let tdAutoVeh = '';
+function tdImeiFill(v, force) {
+  if (tdRun) return;
+  const ve = $('#td-veh'); if (!ve) return;
+  const im = String(v || '').replace(/\s+/g, ''); if (!im) return;
+  const hit = tdVeh.filter(x => x.imei === im && x.vehicle)
+    .sort((a, b) => String(b.updated || b.last || b.created || '').localeCompare(String(a.updated || a.last || a.created || '')))[0];
+  const inv = !hit ? allDevs().find(x => x.imei === im && x.vehicle) : null;
+  const found = hit ? hit.vehicle : inv ? inv.vehicle : '';
+  if (found) {
+    if (force || !ve.value.trim() || ve.value === tdAutoVeh) { ve.value = found; tdAutoVeh = found; if (hit) { tdSel = hit.owner + '/' + hit.id; tdDraw(); } }
+  } else if (tdAutoVeh && ve.value === tdAutoVeh) { ve.value = ''; tdAutoVeh = ''; }
 }
 function tdStatus(t, s) {
   tdMsg = {t, s: s || ''};
@@ -2721,7 +2735,11 @@ async function tdPay(o, id, el) {
   const r = tdFind(o, id); if (!r) return;
   const old = r.pay || 'Pending', val = el.value;
   r.pay = val; el.className = 'paysel ' + tdPayCls(val);
-  try { await tdSaveRec(r, true); toast('Payment status: ' + val); tdDraw(); tbPoll(); }
+  try {
+    await tdSaveRec(r, true);
+    if (val !== 'Pending') { const q = await sb.from('ib_docs').select('kind,data').eq('owner', r.owner).like('kind', TDB + '%'); (q.data || []).forEach(x => { if (x.data && x.data.imei === r.imei && x.data.pay === 'Pending') sb.from('ib_docs').upsert({owner: r.owner, kind: x.kind, data: Object.assign({}, x.data, {pay: 'Done'}), updated_at: new Date().toISOString()}, {onConflict: 'owner,kind'}); }); }
+    toast('Payment status: ' + val); tdDraw(); setTimeout(tbPoll, 800);
+  }
   catch (e) { console.error(e); r.pay = old; el.value = old; el.className = 'paysel ' + tdPayCls(old); toast('Could not save: ' + errMsg(e)); }
 }
 /* ---------- Tempering bill: 24 hrs after the day, the user gets a payment notification until Admin sets Payment status = Done ---------- */
@@ -2733,18 +2751,22 @@ let tbBills = [], tbTimer = null, tbBusy = false, tbFirst = true;
 const tbDay = s => { const d = new Date(s); if (isNaN(d)) return ''; const z = n => String(n).padStart(2, '0'); return d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()); };
 const tbOk = () => !!cur && (cur.role === 'admin' || can('td'));
 const tbPending = v => !TD_PAY.some(p => p[0] === v.pay) || v.pay === 'Pending';
-const tbMsg = b => `Dear Client, aapka ${fmtD(b.date)} (24 hrs) ka total update ${b.list.length} vehicle hai. Per vehicle ${money(TB_RATE)}, total amount ${money(b.list.length * TB_RATE)}. Kindly payment karein.`;
-function tbBuild(rows, all) { // all = also bills whose 24 hrs are not over yet (sent to the phone app)
-  const now = Date.now(), map = {};
+const tbMsg = b => `Dear Client, pichle bill ke baad se ab tak (${fmtD(b.from)} se ${fmtD(b.date)}) total ${b.list.length} update hue hain. Per update ${money(TB_RATE)}, total amount ${money(b.list.length * TB_RATE)}. Kindly payment karein.`;
+function tbBuild(rows) { // ONE bill per user: every Pending update since the last Done bill, till now
+  const map = {};
   rows.forEach(v => {
     if (!v.imei || !tbPending(v)) return;
-    const day = tbDay(v.created || v.updated || v.last); if (!day) return;
-    const due = new Date(day + 'T00:00:00').getTime() + TB_AFTER_H * 3600000;
-    if (!all && now < due) return; // 24 hrs not over yet
-    const id = v.owner + '|' + day;
-    (map[id] = map[id] || {id, owner: v.owner, date: day, due, name: v.by || v.user || '', user: v.user || '', list: []}).list.push(v);
+    if (v._k !== 'bill' && v.bl) return; // old record already counted by its bill rows
+    const t = new Date(v.created || v.updated || v.last); if (isNaN(t)) return;
+    const id = v.owner + '|bill';
+    const b = map[id] = map[id] || {id, owner: v.owner, date: '', from: '', due: Date.now(), name: v.by || v.user || '', user: v.user || '', list: []};
+    b.list.push(Object.assign({}, v, {_t: t.getTime()}));
   });
-  return Object.values(map).sort((a, b) => b.date.localeCompare(a.date) || a.name.localeCompare(b.name));
+  return Object.values(map).map(b => {
+    b.list.sort((x, y) => x._t - y._t);
+    b.from = tbDay(b.list[0]._t); b.date = tbDay(b.list[b.list.length - 1]._t);
+    return b;
+  }).sort((a, b) => a.name.localeCompare(b.name));
 }
 async function tbPoll() {
   if (!tbOk() || !sb || tbBusy) return;
@@ -2754,8 +2776,11 @@ async function tbPoll() {
     let q = sb.from('ib_docs').select('owner,data').like('kind', TDV + '%').order('updated_at', {ascending: false}).limit(1000);
     if (cur.role !== 'admin') q = q.eq('owner', cur.id);
     const r = await q; if (r.error) throw r.error;
+    let qb = sb.from('ib_docs').select('owner,data').like('kind', TDB + '%').order('updated_at', {ascending: false}).limit(2000);
+    if (cur.role !== 'admin') qb = qb.eq('owner', cur.id);
+    const rb = await qb; if (rb.error) throw rb.error;
     if (!cur || cur.id !== me) return;
-    const rows = r.data.map(x => Object.assign({}, x.data, {owner: x.owner}));
+    const rows = r.data.map(x => Object.assign({}, x.data, {owner: x.owner})).concat(rb.data.map(x => Object.assign({}, x.data, {owner: x.owner, _k: 'bill'})));
     tbBills = tbBuild(rows);
     tbBadge(); tbNotify(); tbNativeSync(rows);
     if (tbWant) { const w = tbWant; tbWant = ''; tbOpen(w); }
@@ -2774,7 +2799,7 @@ const tbAnd = () => { try { return window.AndroidNotify || null; } catch (e) { r
 let tbWant = '';
 function tbNativeSync(rows) {
   const A = tbAnd(); if (!A || !cur || cur.role === 'admin') return;
-  const list = tbBuild(rows.filter(v => v.owner === cur.id), true).map(b => ({id: b.id, key: b.id + ':' + b.list.length, due: b.due, title: 'Payment pending: ' + fmtD(b.date), body: tbMsg(b)}));
+  const list = tbBuild(rows.filter(v => v.owner === cur.id)).map(b => ({id: b.id, key: b.id + ':' + b.list.length, due: b.due, title: 'Payment pending: ' + money(b.list.length * TB_RATE), body: tbMsg(b)}));
   try { A.sync(JSON.stringify(list)); } catch (e) { /* ignore */ }
 }
 function tbFromNative() { // a phone notification was tapped -> open that bill
@@ -2794,11 +2819,11 @@ async function tbCapInit() {
 const tbNumId = s => { let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return Math.abs(h) % 2000000000; };
 function tbSys(b) {
   if (tbAnd()) return; // phone app shows it natively (tbNativeSync)
-  const title = 'Payment pending: ' + fmtD(b.date), body = tbMsg(b), LN = tbCap();
-  if (LN) { try { LN.schedule({notifications: [{id: tbNumId(b.id), title, body, extra: {bill: b.id}, smallIcon: 'ic_stat_icon_config_sample'}]}); return; } catch (e) { /* fall back */ } }
+  const title = 'Payment pending: ' + money(b.list.length * TB_RATE), body = tbMsg(b), LN = tbCap();
+  if (LN) { try { LN.schedule({notifications: [{id: tbNumId(b.id), title, body, extra: {bill: b.id}, smallIcon: 'ic_stat_icon_config_sample', sound: null}]}); return; } catch (e) { /* fall back */ } }
   try {
     if ('Notification' in window && Notification.permission === 'granted') {
-      const n = new Notification(title, {body, tag: 'tb-' + b.id, requireInteraction: true});
+      const n = new Notification(title, {body, tag: 'tb-' + b.id, requireInteraction: true, silent: true});
       n.onclick = () => { try { window.focus(); } catch (e) {} tbOpen(b.id); n.close(); };
     }
   } catch (e) { /* ignore */ }
@@ -2819,6 +2844,7 @@ function tbNotify() {
 }
 /* loud alarm beep (web + app) when the payment popup comes; browsers may block it until the user has tapped the page once */
 function tbBeep() {
+  return; // sound turned OFF
   try {
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
     const ac = new AC(), g = ac.createGain(); g.gain.value = 1; g.connect(ac.destination);
@@ -2828,11 +2854,11 @@ function tbBeep() {
     }
     setTimeout(() => { try { ac.close(); } catch (e) {} }, 3000);
   } catch (e) { /* ignore */ }
-  try { if (navigator.vibrate) navigator.vibrate([800, 400, 800, 400, 800]); } catch (e) {}
+  
 }
 function tbShowPop(b, n, loud) {
   const el = $('#tbPop'); if (!el) return;
-  if (loud) tbBeep();
+  /* sound is OFF: popup only, no beep */
   el.innerHTML = `<div class="t"><b>&#128276; Payment pending${n > 1 ? ' (' + n + ' bills)' : ''}</b>${esc(tbMsg(b))}</div><div style="display:grid;gap:6px"><button class="v" onclick="tbOpen('${esc(b.id)}')">View bill</button></div><button class="x" aria-label="Close" onclick="$('#tbPop').hidden = true">&times;</button>`;
   el.hidden = false;
 }
@@ -2846,26 +2872,25 @@ function tbPanel() {
   const alerts = A ? (off ? '<button class="ghost" style="width:100%;margin-top:6px" onclick="AndroidNotify.requestPermission()">Turn on notifications</button>' : '')
     : !tbCap() && 'Notification' in window && Notification.permission === 'default' ? '<button class="ghost" style="width:100%;margin-top:6px" onclick="Notification.requestPermission().then(tbPanel)">Turn on notifications</button>' : '';
   p.innerHTML = `<h4><span>Payment notifications</span><button class="ghost" style="padding:2px 8px" onclick="$('#tbPanel').hidden = true">&times;</button></h4>${alerts}`
-    + (tbBills.length ? tbBills.map(b => `<button class="tbi" onclick="tbOpen('${esc(b.id)}')"><b>${fmtD(b.date)} &middot; ${b.list.length} vehicle &middot; ${money(b.list.length * TB_RATE)}</b><span>${adm ? esc(b.name) + (b.user && b.user !== b.name ? ' (' + esc(b.user) + ')' : '') + ' &middot; ' : ''}Payment pending &middot; tap to open bill</span></button>`).join('')
+    + (tbBills.length ? tbBills.map(b => `<button class="tbi" onclick="tbOpen('${esc(b.id)}')"><b>${fmtD(b.from)} to ${fmtD(b.date)} &middot; ${b.list.length} update &middot; ${money(b.list.length * TB_RATE)}</b><span>${adm ? esc(b.name) + (b.user && b.user !== b.name ? ' (' + esc(b.user) + ')' : '') + ' &middot; ' : ''}Payment pending &middot; tap to open bill</span></button>`).join('')
       : '<div class="empty" style="padding:18px 6px">No pending payment. All clear.</div>');
 }
 function tbOpen(id) {
   const b = tbBills.find(x => x.id === id);
   $('#tbPanel').hidden = true; $('#tbPop').hidden = true;
   if (!b) { toast('This bill is already paid.'); return; }
-  const adm = cur && cur.role === 'admin', n = b.list.length, tot = n * TB_RATE, no = 'TD-' + b.date.replace(/-/g, '') + '-' + String(tbNumId(b.owner) % 10000).padStart(4, '0');
-  const rows = b.list.slice().sort((x, y) => String(x.created || '').localeCompare(String(y.created || '')))
-    .map((v, i) => `<tr><td>${i + 1}</td><td><b>${esc(v.vehicle || '—')}</b></td><td><code>${esc(v.imei)}</code></td><td>${esc(tdFmtDT(v.created || v.updated || v.last))}</td><td class="num">${money(TB_RATE)}</td></tr>`).join('');
+  const adm = cur && cur.role === 'admin', n = b.list.length, tot = n * TB_RATE, no = 'TD-' + tbDay(new Date()).replace(/-/g, '') + '-' + String(tbNumId(b.owner) % 10000).padStart(4, '0');
+  const rows = b.list.slice().map((v, i) => `<tr><td>${i + 1}</td><td><b>${esc(v.vehicle || '—')}</b></td><td><code>${esc(v.imei)}</code></td><td>${esc(tdFmtDT(v.created || v.updated || v.last))}</td><td class="num">${money(TB_RATE)}</td></tr>`).join('');
   const box = $('#paybox'); box.classList.add('tbwide');
   box.innerHTML = `<div class="tbill">
     <div class="hd"><div><h2>${TB_CO}</h2><div class="s">Update Tempering Data &middot; Service Bill</div></div><div class="r"><div class="s">Bill no.</div><b>${no}</b><div class="s">Bill date: ${fmtD(tbDay(new Date()))}</div></div></div>
     <div class="bd">
-      <div class="to"><div><small>Bill to</small><b>${esc(b.name || 'Client')}</b>${b.user && b.user !== b.name ? `<div class="small" style="color:#64748b">${esc(b.user)}</div>` : ''}</div><div><small>Update date (24 hrs)</small><b>${fmtD(b.date)}</b></div><div><small>Status</small><span class="st">Payment Pending</span></div></div>
+      <div class="to"><div><small>Bill to</small><b>${esc(b.name || 'Client')}</b>${b.user && b.user !== b.name ? `<div class="small" style="color:#64748b">${esc(b.user)}</div>` : ''}</div><div><small>Period (last bill to now)</small><b>${fmtD(b.from)} to ${fmtD(b.date)}</b></div><div><small>Status</small><span class="st">Payment Pending</span></div></div>
       <div class="msg">${esc(tbMsg(b))}</div>
-      <div class="sum"><div><small>Date</small><b style="font-size:16px">${fmtD(b.date)}</b></div><div><small>Total vehicle update</small><b>${n}</b></div><div class="g"><small>Total (${n} &times; ${money(TB_RATE)})</small><b>${money(tot)}</b></div></div>
-      <div class="tsc"><table><thead><tr><th>#</th><th>Vehicle number</th><th>IMEI</th><th>Updated on</th><th class="num">Amount</th></tr></thead>
+      <div class="sum"><div><small>Period</small><b style="font-size:16px">${fmtD(b.from)} to ${fmtD(b.date)}</b></div><div><small>Total update</small><b>${n}</b></div><div class="g"><small>Total (${n} &times; ${money(TB_RATE)})</small><b>${money(tot)}</b></div></div>
+      <div class="tsc"><table><thead><tr><th>#</th><th>Vehicle number</th><th>IMEI</th><th>Updated date &amp; time</th><th class="num">Amount</th></tr></thead>
         <tbody>${rows}</tbody>
-        <tfoot><tr><td colspan="3">Total vehicle update: ${n}</td><td class="num">Per vehicle ${money(TB_RATE)}</td><td class="num">${money(tot)}</td></tr></tfoot></table></div>
+        <tfoot><tr><td colspan="3">Total update: ${n}</td><td class="num">Per update ${money(TB_RATE)}</td><td class="num">${money(tot)}</td></tr></tfoot></table></div>
       <div class="small" style="color:#64748b;margin-top:12px">This is a system generated bill. The reminder repeats until the payment is marked Done by Admin.</div>
     </div>
     <div class="ft">${adm ? `<button class="btn" id="tb-done" onclick="tbDone('${esc(b.id)}')">Mark payment Done</button>` : ''}<button class="ghost" onclick="tbPrint()">Print / Save PDF</button><button class="ghost" onclick="tbClose()">Close</button></div>
@@ -2876,12 +2901,21 @@ function tbClose() { $('#paybox').classList.remove('tbwide'); closePay(); }
 function tbPrint() { document.body.classList.add('tbprint'); setTimeout(() => { window.print(); setTimeout(() => document.body.classList.remove('tbprint'), 500); }, 50); }
 async function tbDone(id) {
   const b = tbBills.find(x => x.id === id); if (!b || !cur || cur.role !== 'admin') return;
-  if (!confirm(`Mark payment Done for ${b.name || 'this user'} — ${fmtD(b.date)} (${b.list.length} vehicle, ${money(b.list.length * TB_RATE)})?`)) return;
+  if (!confirm(`Mark payment Done for ${b.name || 'this user'} — ${fmtD(b.from)} to ${fmtD(b.date)} (${b.list.length} update, ${money(b.list.length * TB_RATE)})?`)) return;
   const btn = $('#tb-done'); if (btn) btn.disabled = true;
   let ok = 0;
   for (const v of b.list) {
-    const r = Object.assign({}, v, {pay: 'Done'});
-    try { await tdSaveRec(r, true); ok++; const t = tdFind(v.owner, v.id); if (t) t.pay = 'Done'; } catch (e) { console.error(e); }
+    try {
+      if (v._k === 'bill') {
+        const d = Object.assign({}, v, {pay: 'Done'}); delete d.owner; delete d._k; delete d._t;
+        const w = await sb.from('ib_docs').upsert({owner: v.owner, kind: TDB + v.id, data: d, updated_at: new Date().toISOString()}, {onConflict: 'owner,kind'}); if (w.error) throw w.error;
+      } else { const r = Object.assign({}, v, {pay: 'Done'}); delete r._t; await tdSaveRec(r, true); const t = tdFind(v.owner, v.id); if (t) t.pay = 'Done'; }
+      ok++;
+    } catch (e) { console.error(e); }
+  }
+  for (const im of Array.from(new Set(b.list.map(v => v.imei)))) { // the vehicle records of these IMEIs also become Done
+    const t = tdVeh.find(x => x.owner === b.owner && x.imei === im);
+    if (t && !tdPaid(t)) { t.pay = 'Done'; try { await tdSaveRec(t, true); } catch (e) {} }
   }
   toast(ok === b.list.length ? 'Payment marked Done. The reminder stops for this bill.' : 'Saved ' + ok + ' of ' + b.list.length + '. Try again for the rest.');
   tbClose(); if (tab === 'td') tdDraw(); tbPoll();
@@ -3235,6 +3269,19 @@ function tdAdvance(j) {
   j.lon += TD_STEP_M * Math.sin(h) / (111320 * Math.max(0.01, Math.cos(j.lat * Math.PI / 180))); // 10 m east/west part
 }
 
+/* every START LOOP = 1 bill row (kind tdbill:<id>). Pending rows of a user are shown together in ONE bill */
+const TDB = 'tdbill:';
+async function tdBillAdd(imei, veh) {
+  try {
+    const r = {id: uid(), imei, vehicle: veh || '', pay: 'Pending', by: cur.name || cur.username, user: cur.username, created: new Date().toISOString()};
+    const w = await sb.from('ib_docs').upsert({owner: cur.id, kind: TDB + r.id, data: r, updated_at: r.created}, {onConflict: 'owner,kind'});
+    if (w.error) throw w.error;
+    // the vehicle record comes back in the Vehicle Database as Pending
+    const rec = tdVeh.find(v => v.owner === cur.id && v.imei === imei);
+    if (rec && tdPaid(rec)) { rec.pay = 'Pending'; rec.bl = true; try { await tdSaveRec(rec, true); } catch (e) {} } else if (rec && !rec.bl) { rec.bl = true; try { await tdSaveRec(rec, true); } catch (e) {} }
+    tbPoll();
+  } catch (e) { console.error(e); toast('Bill row could not be saved: ' + errMsg(e)); }
+}
 /* send loop */
 /* ---------- Points: Admin gives a user N points; each NEW IMEI started in the loop uses 1 point ---------- */
 const TDP = 'tdpts'; // ib_docs row per user: {imeis: [...]} = IMEIs that already used a point
@@ -3262,7 +3309,6 @@ async function tdPtsUse(imei) { // '' = allowed to start, otherwise the message 
   try {
     await tdPtsLoad();
     if (!tdPts) return '';
-    if (tdPts.used.includes(imei)) return ''; // same IMEI again: no new point
     if (tdPts.used.length >= tdPts.total) return 'No points left (' + tdPts.used.length + ' of ' + tdPts.total + ' used). Ask the Admin to add more points.';
     const used = tdPts.used.concat(imei);
     const w = await sb.from('ib_docs').upsert({owner: cur.id, kind: TDP, data: {imeis: used}, updated_at: new Date().toISOString()}, {onConflict: 'owner,kind'});
@@ -3279,7 +3325,7 @@ async function tdStart() {
   if (!Number.isFinite(iv) || iv < 1) { tdStatus('Interval must be 1 second or more.', 'err'); return; }
   tdEvery = iv;
   const c = adm ? tdReadCfg('tp') : tdCfg(); // use saved settings now, so the first packet goes out immediately
-  const pSel = $('#tp-port'); if (pSel && TD_PORTS.includes(pSel.value)) { c.port = pSel.value; tdPort = pSel.value; } // port picked in the dropdown (Admin + User)
+  const pSel = $('#tp-port'); let auto = true; if (pSel && (pSel.value === 'auto' || TD_PORTS.includes(pSel.value))) { tdPort = pSel.value; auto = pSel.value === 'auto'; c.port = auto ? TD_PORTS[0] : pSel.value; } else { auto = tdPortSel(c) === 'auto'; c.port = auto ? TD_PORTS[0] : tdPortSel(c); } // port picked in the dropdown (Admin + User)
   if (!c.ip || !(+c.port > 0 && +c.port < 65536)) { tdStatus('Server IP / port is not set. Ask the Admin.', 'err'); return; }
   if (!adm) { // points: a NEW IMEI uses 1 point
     const b0 = $('#td-start'); if (b0) b0.disabled = true;
@@ -3288,16 +3334,17 @@ async function tdStart() {
     if (why) { tdUI(); tdStatus(why, 'err'); return; }
     if (tdRun) return;
   }
+  await tdBillAdd(imei, normVeh(($('#td-veh') || {}).value)); // every START = one bill row (even if the old bill is already Done)
   let sel = tdSel ? tdVeh.find(v => v.owner + '/' + v.id === tdSel) : null;
   if (!sel || sel.imei !== imei) sel = tdVeh.find(v => v.owner === cur.id && v.imei === imei) || tdVeh.find(v => v.imei === imei) || null;
   const num = (x, d) => { const n = parseFloat(x); return Number.isFinite(n) ? n : parseFloat(d); };
   const fix = (n, d) => Number.isFinite(n) ? n : parseFloat(d);
   const lat = fix(adm ? num(c.lat, TD_DEF.lat) : num(sel && sel.lat, c.lat), TD_DEF.lat), lon = fix(adm ? num(c.lon, TD_DEF.lon) : num(sel && sel.lon, c.lon), TD_DEF.lon);
-  tdJob = {imei, c, adm, lat, lon, spd: TD_SPD_MIN + Math.random() * (TD_SPD_MAX - TD_SPD_MIN), hdg: 207.78, crlf: adm && !!($('#td-crlf') && $('#td-crlf').checked), owner: sel ? sel.owner : cur.id, veh: normVeh(($('#td-veh') || {}).value)};
+  tdJob = {imei, c, adm, auto, pi: 0, lat, lon, spd: TD_SPD_MIN + Math.random() * (TD_SPD_MAX - TD_SPD_MIN), hdg: 207.78, crlf: adm && !!($('#td-crlf') && $('#td-crlf').checked), owner: sel ? sel.owner : cur.id, veh: normVeh(($('#td-veh') || {}).value)};
   tdRun = true; tdSent = 0; tdPkt = '';
   tdUI(); tdStatus('Sending first packet…', 'sending');
   const job = tdJob;
-  if (!adm) tdFreshUser().then(() => { if (tdRun && tdJob === job) { job.c = tdCfg(); job.c.port = tdPortSel(job.c); } }); // newest IP / port, picked up in the background
+  if (!adm) tdFreshUser().then(() => { if (tdRun && tdJob === job) { job.c = tdCfg(); job.c.port = job.auto ? TD_PORTS[0] : tdPortSel(job.c); } }); // newest IP / port, picked up in the background
   tdLoop(); // first packet goes out right now
 }
 function tdStop() {
@@ -3319,16 +3366,17 @@ async function tdSendOnce() {
   const rec = tdVeh.find(v => v.owner === j.owner && v.imei === j.imei);
   const packet = tdPacket(j.imei, j.lat, j.lon, (rec ? (+rec.count || 0) : tdSent) + 1, j.spd, j.hdg);
   tdPkt = j.adm ? packet : ''; const pk = $('#td-pk'); if (pk) pk.textContent = tdPkt;
-  tdStatus('Sending packet…', 'sending');
+  const port = j.auto ? TD_PORTS[j.pi % TD_PORTS.length] : j.c.port; if (j.auto) j.pi++; // Auto: next port on every packet, 4000 -> 4004 -> 4000 ... until STOP
+  tdStatus('Sending packet to port ' + port + '…', 'sending');
   let ok = false, err = '', res = {};
   try {
     const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 20000);
-    const r = await fetch(j.c.url, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({ip: j.c.ip, port: +j.c.port, packet, imei: j.imei, append_crlf: !!j.crlf, wait_reply: true, timeout: Math.max(1, Math.min(5, Math.floor(tdEvery)))}), signal: ctl.signal});
+    const r = await fetch(j.c.url, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({ip: j.c.ip, port: +port, packet, imei: j.imei, append_crlf: !!j.crlf, wait_reply: true, timeout: Math.max(1, Math.min(5, Math.floor(tdEvery)))}), signal: ctl.signal});
     clearTimeout(t);
     res = await r.json(); ok = !!(res && res.ok); err = ok ? '' : ((res && res.error) || 'Server did not accept the data');
   } catch (e) { err = e.name === 'AbortError' ? 'Server took too long' : 'Could not reach the server'; }
   const sentPos = j.lat.toFixed(7) + ', ' + j.lon.toFixed(7) + ' · ' + j.spd.toFixed(1) + ' km/h · ' + j.hdg.toFixed(1) + '°';
-  const where = j.adm ? j.c.ip + ':' + j.c.port : 'server';
+  const where = j.adm ? j.c.ip + ':' + port : 'port ' + port;
   const rp = res && res.reply != null && res.reply !== '' ? (typeof res.reply === 'string' ? res.reply : JSON.stringify(res.reply)) : '';
   const rx = res && res.reply_hex ? String(res.reply_hex) : '';
   const replyLine = (ok || rp || rx) ? '\nResponse from ' + where + ': ' + (rp || rx ? [rp, rx ? '[hex ' + rx + ']' : ''].filter(Boolean).join(' ') : 'no reply received') : '';
@@ -3564,10 +3612,10 @@ async function renderUsers() {
       <div class="perms">${MINE_PERMS.map(([k, l]) => `<label><input type="checkbox" id="pm-${k}" ${pm[k] ? 'checked' : ''}>${l}</label>`).join('')}</div>
       <div class="sec">Points (Update Tempering Data)</div>
       <div class="grid">
-        <div><label for="up-pts">Points = how many NEW IMEIs this user can start the loop with</label><input id="up-pts" inputmode="numeric" placeholder="Blank = unlimited" value="${esc(ptsVal)}"></div>
+        <div><label for="up-pts">Points = how many times this user can press START LOOP (1 point per start)</label><input id="up-pts" inputmode="numeric" placeholder="Blank = unlimited" value="${esc(ptsVal)}"></div>
         ${editU ? `<div><label>Used so far: ${usedList.length}</label><div class="small" style="word-break:break-all;color:var(--muted)">${usedList.length ? esc(usedList.join(', ')) : 'No IMEI used yet'}</div>${usedList.length ? `<button type="button" class="ghost" style="margin-top:6px" onclick="resetPts('${editU}')">Reset used points</button>` : ''}</div>` : ''}
       </div>
-      <div style="color:var(--muted);font-size:13px;margin-top:6px">Each NEW IMEI the user starts uses 1 point. Starting the same IMEI again does not use another point. Example: 4 points = 4 different IMEIs.</div>
+      <div style="color:var(--muted);font-size:13px;margin-top:6px">Every START LOOP uses 1 point, even for the same IMEI again. Each start is also added to the user's bill. Example: 4 points = 4 starts.</div>
       <div class="sec">Tempering Data settings (hidden from this user, they only enter IMEI)</div>
       <div class="grid">
         <div><label for="td-ip">Server IP</label><input id="td-ip" value="${esc(tdc.ip)}"></div>
