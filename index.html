@@ -2750,7 +2750,7 @@ async function tdPay(o, id, el) {
   if (!cur || cur.role !== 'admin') { toast('Only Admin can change the payment status.'); return; }
   const r = tdFind(o, id); if (!r) return;
   const old = r.pay || 'Pending', val = el.value;
-  r.pay = val; if (val === 'Bill Done') r.billAt = new Date().toISOString(); el.className = 'paysel ' + tdPayCls(val);
+  r.pay = val; el.className = 'paysel ' + tdPayCls(val);
   try {
     await tdSaveRec(r, true);
     if (val !== 'Pending') { const q = await sb.from('ib_docs').select('kind,data').eq('owner', r.owner).like('kind', TDB + '%'); (q.data || []).forEach(x => { if (x.data && x.data.imei === r.imei && x.data.pay === 'Pending') sb.from('ib_docs').upsert({owner: r.owner, kind: x.kind, data: Object.assign({}, x.data, {pay: 'Done'}), updated_at: new Date().toISOString()}, {onConflict: 'owner,kind'}); }); }
@@ -3088,7 +3088,7 @@ async function tdCount(j) { // one more packet sent for this IMEI
   if (!rec && tdKnown(j.imei, j.veh)) { await tdLog({owner: j.owner, imei: j.imei, vehicle: j.veh || ''}); return; } // already in Inventory / Dashboard: not added to Vehicle Database
   if (!rec) { rec = {id: uid(), owner: j.owner, imei: j.imei, vehicle: j.veh || '', pay: 'Pending', lat: j.lat, lon: j.lon, count: 0, by: cur.name || cur.username, user: cur.username, created: new Date().toISOString()}; tdVeh.push(rec); }
   if (j.veh && !rec.vehicle) rec.vehicle = j.veh;
-  if (cur.role !== 'admin') { try { const q = await sb.from('ib_docs').select('data').eq('owner', rec.owner).eq('kind', TDV + rec.id).maybeSingle(); if (q.data && q.data.data && q.data.data.pay) rec.pay = q.data.data.pay; if (q.data && q.data.data && q.data.data.billAt) rec.billAt = q.data.data.billAt; } catch (e) { /* keep */ } } // do not overwrite Admin's payment status
+  if (cur.role !== 'admin') { try { const q = await sb.from('ib_docs').select('data').eq('owner', rec.owner).eq('kind', TDV + rec.id).maybeSingle(); if (q.data && q.data.data && q.data.data.pay) rec.pay = q.data.data.pay; } catch (e) { /* keep */ } } // do not overwrite Admin's payment status
   rec.count = (+rec.count || 0) + 1; rec.last = new Date().toISOString(); rec.lat = j.lat.toFixed(7); rec.lon = j.lon.toFixed(7);
   try { await tdSaveRec(rec); } catch (e) { console.error(e); toast('Packet count could not be saved: ' + errMsg(e)); }
   tdDraw();
@@ -3328,18 +3328,8 @@ async function tdPtsUse(imei) { // '' = allowed to start, otherwise the message 
   try {
     await tdPtsLoad();
     if (!tdPts) return '';
-    // same IMEI = no new point, until Admin marks it 'Bill Done'
-    const vq = await sb.from('ib_docs').select('data').eq('owner', cur.id).like('kind', TDV + '%').eq('data->>imei', imei);
-    if (vq.error) throw vq.error;
-    const took = Date.parse(tdPts.at[imei] || '') || 0;
-    let billed = false;
-    (vq.data || []).forEach(x => {
-      const d = x.data || {};
-      if (d.billAt ? Date.parse(d.billAt) > took : d.pay === 'Bill Done') billed = true;
-      const i = tdVeh.findIndex(v => v.owner === cur.id && v.id === d.id), fresh = Object.assign({}, d, {owner: cur.id});
-      if (i >= 0) tdVeh[i] = fresh; else tdVeh.push(fresh);
-    });
-    if (tdPts.used.includes(imei) && !billed) return '';
+    // same IMEI on the same date = no new point; on a new date it uses 1 point again
+    if (tdPts.at[imei] && tbDay(tdPts.at[imei]) === tbDay(Date.now())) return '';
     if (tdPts.used.length >= tdPts.total) return 'No points left (' + tdPts.used.length + ' of ' + tdPts.total + ' used). Ask the Admin to add more points.';
     const used = tdPts.used.concat(imei);
     const w = await sb.from('ib_docs').upsert({owner: cur.id, kind: TDP, data: {imeis: used, at: Object.assign({}, tdPts.at, {[imei]: new Date().toISOString()})}, updated_at: new Date().toISOString()}, {onConflict: 'owner,kind'});
