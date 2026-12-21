@@ -2624,7 +2624,7 @@ async function renderTD() {
   if (adm && !tdAdminCfg) { await tdEnsureAdminCfg(); if (tab !== 'td') return; }
   const c = adm && tdRun && tdJob && tdJob.adm ? tdJob.c : tdCfg();
   const fld = (id, label, val, extra) => `<div class="f"><input id="${id}" value="${esc(val)}" autocomplete="off" ${extra || ''}><label for="${id}">${label}</label></div>`;
-  $('#main').innerHTML = `<div class="bar"><h2 style="margin:0">Update Tempering Data</h2><span id="td-pts" hidden></span><button class="ghost" onclick="tdRefreshAll(this)">Refresh</button></div>
+  $('#main').innerHTML = `<div style="width:100%;text-align:center;font-weight:700;font-size:15px;color:#0f766e;background:#eaf6f4;border-radius:8px;padding:8px;margin-bottom:12px">Made by IoT Solutions Pvt Ltd</div><div class="bar"><h2 style="margin:0">Update Tempering Data</h2><span id="td-pts" hidden></span><button class="ghost" onclick="tdRefreshAll(this)">Refresh</button></div>
   <div class="tdp"><div class="td-layout">
     <div class="glass"><div class="stack">
       ${fld('td-imei', 'IMEI', tdJob ? tdJob.imei : '', `inputmode="numeric" maxlength="15" placeholder="15 digit IMEI" data-lock oninput="tdImeiFill(this.value)" onkeydown="if (event.key === 'Enter') { tdImeiFill(this.value, true); tdVehFill(($('#td-veh') || {}).value, true); }"`)}
@@ -2750,7 +2750,7 @@ async function tdPay(o, id, el) {
   if (!cur || cur.role !== 'admin') { toast('Only Admin can change the payment status.'); return; }
   const r = tdFind(o, id); if (!r) return;
   const old = r.pay || 'Pending', val = el.value;
-  r.pay = val; el.className = 'paysel ' + tdPayCls(val);
+  r.pay = val; if (val === 'Bill Done') r.billAt = new Date().toISOString(); el.className = 'paysel ' + tdPayCls(val);
   try {
     await tdSaveRec(r, true);
     if (val !== 'Pending') { const q = await sb.from('ib_docs').select('kind,data').eq('owner', r.owner).like('kind', TDB + '%'); (q.data || []).forEach(x => { if (x.data && x.data.imei === r.imei && x.data.pay === 'Pending') sb.from('ib_docs').upsert({owner: r.owner, kind: x.kind, data: Object.assign({}, x.data, {pay: 'Done'}), updated_at: new Date().toISOString()}, {onConflict: 'owner,kind'}); }); }
@@ -2766,6 +2766,7 @@ const TB_CO = 'IoT Solutions Private Limited';
 let tbBills = [], tbTimer = null, tbBusy = false, tbFirst = true;
 const tbDay = s => { const d = new Date(s); if (isNaN(d)) return ''; const z = n => String(n).padStart(2, '0'); return d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()); };
 const tbOk = () => !!cur && (cur.role === 'admin' || can('td'));
+const tbMayNotify = () => !!cur && cur.role !== 'admin' && !!(cur.perms || {}).billnotify;
 const tbPending = v => !TD_PAY.some(p => p[0] === v.pay) || v.pay === 'Pending';
 const tbMsg = b => `Dear Client, pichle bill ke baad se ab tak (${fmtD(b.from)} se ${fmtD(b.date)}) total ${b.list.length} update hue hain. Per update ${money(TB_RATE)}, total amount ${money(b.list.length * TB_RATE)}. Kindly payment karein.`;
 function tbBuild(rows) { // ONE bill per user: every Pending update since the last Done bill, till now
@@ -2789,6 +2790,7 @@ async function tbPoll() {
   tbBusy = true;
   try {
     const me = cur.id;
+    if (cur.role !== 'admin') await tdFreshUser(); // newest rights from Admin
     let q = sb.from('ib_docs').select('owner,data').like('kind', TDV + '%').order('updated_at', {ascending: false}).limit(1000);
     if (cur.role !== 'admin') q = q.eq('owner', cur.id);
     const r = await q; if (r.error) throw r.error;
@@ -2815,7 +2817,7 @@ const tbAnd = () => { try { return window.AndroidNotify || null; } catch (e) { r
 let tbWant = '';
 function tbNativeSync(rows) {
   const A = tbAnd(); if (!A || !cur || cur.role === 'admin') return;
-  const list = tbBuild(rows.filter(v => v.owner === cur.id)).map(b => ({id: b.id, key: b.id + ':' + b.list.length, due: b.due, title: 'Payment pending: ' + money(b.list.length * TB_RATE), body: tbMsg(b)}));
+  const list = tbBuild(rows.filter(v => tbMayNotify() && v.owner === cur.id)).map(b => ({id: b.id, key: b.id + ':' + b.list.length, due: b.due, title: 'Payment pending: ' + money(b.list.length * TB_RATE), body: tbMsg(b)}));
   try { A.sync(JSON.stringify(list)); } catch (e) { /* ignore */ }
 }
 function tbFromNative() { // a phone notification was tapped -> open that bill
@@ -2846,6 +2848,7 @@ function tbSys(b) {
 }
 function tbNotify() {
   if (!cur || cur.role === 'admin') { tbFirst = false; return; } // Admin only gets the bell count; reminders go to the user who updated
+  if (!tbMayNotify()) { $('#tbPop').hidden = true; tbFirst = false; return; }
   const due = tbBills.filter(b => b.owner === cur.id); if (!due.length) { tbFirst = false; return; }
   const now = Date.now(); let fresh = [];
   due.forEach(b => {
@@ -2855,12 +2858,13 @@ function tbNotify() {
   });
   if (tbFirst || fresh.length) tbShowPop(fresh[0] || due[0], due.length, true);
   fresh.slice(0, 5).forEach(tbSys);
+  if (fresh.length) tbBeep();
   if (fresh.length) { const bl = $('#tbBell'); if (bl) { bl.classList.remove('ring'); void bl.offsetWidth; bl.classList.add('ring'); } }
   tbFirst = false;
 }
 /* loud alarm beep (web + app) when the payment popup comes; browsers may block it until the user has tapped the page once */
 function tbBeep() {
-  return; // sound turned OFF
+  if (!tbMayNotify()) return;
   try {
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
     const ac = new AC(), g = ac.createGain(); g.gain.value = 1; g.connect(ac.destination);
@@ -2874,7 +2878,6 @@ function tbBeep() {
 }
 function tbShowPop(b, n, loud) {
   const el = $('#tbPop'); if (!el) return;
-  /* sound is OFF: popup only, no beep */
   el.innerHTML = `<div class="t"><b>&#128276; Payment pending${n > 1 ? ' (' + n + ' bills)' : ''}</b>${esc(tbMsg(b))}</div><div style="display:grid;gap:6px"><button class="v" onclick="tbOpen('${esc(b.id)}')">View bill</button></div><button class="x" aria-label="Close" onclick="$('#tbPop').hidden = true">&times;</button>`;
   el.hidden = false;
 }
@@ -3085,7 +3088,7 @@ async function tdCount(j) { // one more packet sent for this IMEI
   if (!rec && tdKnown(j.imei, j.veh)) { await tdLog({owner: j.owner, imei: j.imei, vehicle: j.veh || ''}); return; } // already in Inventory / Dashboard: not added to Vehicle Database
   if (!rec) { rec = {id: uid(), owner: j.owner, imei: j.imei, vehicle: j.veh || '', pay: 'Pending', lat: j.lat, lon: j.lon, count: 0, by: cur.name || cur.username, user: cur.username, created: new Date().toISOString()}; tdVeh.push(rec); }
   if (j.veh && !rec.vehicle) rec.vehicle = j.veh;
-  if (cur.role !== 'admin') { try { const q = await sb.from('ib_docs').select('data').eq('owner', rec.owner).eq('kind', TDV + rec.id).maybeSingle(); if (q.data && q.data.data && q.data.data.pay) rec.pay = q.data.data.pay; } catch (e) { /* keep */ } } // do not overwrite Admin's payment status
+  if (cur.role !== 'admin') { try { const q = await sb.from('ib_docs').select('data').eq('owner', rec.owner).eq('kind', TDV + rec.id).maybeSingle(); if (q.data && q.data.data && q.data.data.pay) rec.pay = q.data.data.pay; if (q.data && q.data.data && q.data.data.billAt) rec.billAt = q.data.data.billAt; } catch (e) { /* keep */ } } // do not overwrite Admin's payment status
   rec.count = (+rec.count || 0) + 1; rec.last = new Date().toISOString(); rec.lat = j.lat.toFixed(7); rec.lon = j.lon.toFixed(7);
   try { await tdSaveRec(rec); } catch (e) { console.error(e); toast('Packet count could not be saved: ' + errMsg(e)); }
   tdDraw();
@@ -3208,7 +3211,7 @@ async function renderTDash() {
   if (!cur) return;
   tdRepShown = false;
   const seg = [7, 14, 30].map(d => `<button class="${d === tddDays ? 'on' : ''}" onclick="tddSetDays(${d})">${d} days</button>`).join('');
-  $('#main').innerHTML = `<div class="bar"><h2 style="margin:0">Tempering Dashboard</h2><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><div class="tdseg">${seg}</div><button class="ghost" onclick="renderTDash()">Refresh</button></div></div>
+  $('#main').innerHTML = `<div style="width:100%;text-align:center;font-weight:700;font-size:15px;color:#0f766e;background:#eaf6f4;border-radius:8px;padding:8px;margin-bottom:12px">Made by IoT Solutions Pvt Ltd</div><div class="bar"><h2 style="margin:0">Tempering Dashboard</h2><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><div class="tdseg">${seg}</div><button class="ghost" onclick="renderTDash()">Refresh</button></div></div>
     <div class="tdp tdd"><div class="glass" style="padding:14px 18px;margin-bottom:16px"><div class="fbar" style="margin:0"><div style="flex:1 1 260px"><label for="tdd-q">Search IMEI or vehicle number</label><input id="tdd-q" type="search" placeholder="e.g. 861409079049863 or UP63BT4161" value="${esc(tddQs)}" oninput="tddSearch(this.value)" autocomplete="off"></div><div style="flex:0 0 auto;min-width:0"><button class="pill sel" style="height:42px" onclick="$('#tdd-q').value = ''; tddSearch('')">Clear</button></div></div></div><div id="tdd-body"><div class="nodata">Loading dashboard…</div></div>
       ${can('report') ? `<div class="db-section glass">
         <div class="db-head"><h2>Report</h2></div>
@@ -3310,7 +3313,7 @@ async function tdPtsLoad() {
   if (!Number.isFinite(total)) { tdPts = null; return; }
   const q = await sb.from('ib_docs').select('data').eq('owner', cur.id).eq('kind', TDP).maybeSingle();
   if (q.error) throw q.error;
-  tdPts = {total, used: q.data && q.data.data && Array.isArray(q.data.data.imeis) ? q.data.data.imeis : []};
+  tdPts = {total, used: q.data && q.data.data && Array.isArray(q.data.data.imeis) ? q.data.data.imeis : [], at: (q.data && q.data.data && q.data.data.at) || {}};
 }
 function tdPtsDraw() {
   const e = $('#td-pts'); if (!e) return;
@@ -3325,9 +3328,21 @@ async function tdPtsUse(imei) { // '' = allowed to start, otherwise the message 
   try {
     await tdPtsLoad();
     if (!tdPts) return '';
+    // same IMEI = no new point, until Admin marks it 'Bill Done'
+    const vq = await sb.from('ib_docs').select('data').eq('owner', cur.id).like('kind', TDV + '%').eq('data->>imei', imei);
+    if (vq.error) throw vq.error;
+    const took = Date.parse(tdPts.at[imei] || '') || 0;
+    let billed = false;
+    (vq.data || []).forEach(x => {
+      const d = x.data || {};
+      if (d.billAt ? Date.parse(d.billAt) > took : d.pay === 'Bill Done') billed = true;
+      const i = tdVeh.findIndex(v => v.owner === cur.id && v.id === d.id), fresh = Object.assign({}, d, {owner: cur.id});
+      if (i >= 0) tdVeh[i] = fresh; else tdVeh.push(fresh);
+    });
+    if (tdPts.used.includes(imei) && !billed) return '';
     if (tdPts.used.length >= tdPts.total) return 'No points left (' + tdPts.used.length + ' of ' + tdPts.total + ' used). Ask the Admin to add more points.';
     const used = tdPts.used.concat(imei);
-    const w = await sb.from('ib_docs').upsert({owner: cur.id, kind: TDP, data: {imeis: used}, updated_at: new Date().toISOString()}, {onConflict: 'owner,kind'});
+    const w = await sb.from('ib_docs').upsert({owner: cur.id, kind: TDP, data: {imeis: used, at: Object.assign({}, tdPts.at, {[imei]: new Date().toISOString()})}, updated_at: new Date().toISOString()}, {onConflict: 'owner,kind'});
     if (w.error) throw w.error;
     tdPts.used = used;
     return '';
@@ -3566,7 +3581,7 @@ function delMTrip(id) {
 
 /* ---------- create account (Admin only) ---------- */
 const USERS_KEY = 'billing-users-v1'; // old browser-only accounts (used for moving data)
-const PERMS = [['dash', 'Dashboard'], ['new', 'Create invoice'], ['invoices', 'View invoices'], ['addcust', 'Add customer inside Create invoice'], ['payment', 'Record payments'], ['inv', 'Inventory (view device list)'], ['invadd', 'Inventory: add / edit device manually'], ['invbulk', 'Inventory: bulk upload (Excel / CSV)'], ['recharge', 'Recharge Request (send requests to Admin)'], ['td', 'Update Tempering Data (IMEI only)'], ['report', 'Update Tempering Data: Report'], ['delete', 'Delete single items only (bill, device)']];
+const PERMS = [['dash', 'Dashboard'], ['new', 'Create invoice'], ['invoices', 'View invoices'], ['addcust', 'Add customer inside Create invoice'], ['payment', 'Record payments'], ['inv', 'Inventory (view device list)'], ['invadd', 'Inventory: add / edit device manually'], ['invbulk', 'Inventory: bulk upload (Excel / CSV)'], ['recharge', 'Recharge Request (send requests to Admin)'], ['td', 'Update Tempering Data (IMEI only)'], ['report', 'Update Tempering Data: Report'], ['billnotify', 'Bill reminder: notification + sound'], ['delete', 'Delete single items only (bill, device)']];
 const MINE_PERMS = [['mdash', 'Mines Dashboard'], ['mtrucks', 'Trucks (view list)'], ['mtrucksedit', 'Trucks: add / edit / delete'], ['mtrips', 'Trips & Loads (view)'], ['mtripsadd', 'Trips & Loads: add / delete entries']];
 const DEF_MINE = ['mdash', 'mtrucks', 'mtrips'];
 const DEF_PERMS = ['dash', 'new', 'invoices', 'inv', 'payment', 'addcust', 'invadd', 'invbulk', 'recharge'];
